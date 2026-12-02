@@ -6,11 +6,15 @@
 #   app               the app name the sweep uses
 #   dlog              download log written by download-shim.sh
 #   out-file          where the record goes
-# Record: "<app> dload=<bytes> install=<bytes|-> appimage=<yes|no> main=<bytes|->"
+# Record: "<app> dload=<bytes> install=<bytes|-> appimage=<yes|no> ai_file=<name|-> ai_bytes=<bytes|->"
 #   dload    largest file any logged download wrote, 0 when none was logged
 #   install  apparent size of the whole app directory, GNU du -sb
-#   install is "-" for AppImages (install would equal dload)
-#   main     byte size of the main executable, for the AppImage check
+#   install  is "-" for AppImages (install would equal dload)
+#   ai_file  first top-level file in the app directory with an AppImage
+#            signature (ELF magic, "AI\x02" at offset 8), or "-". AM may wrap
+#            the AppImage: the file at the app name can be a launcher script
+#            while the AppImage sits beside it as <app>.real.
+#   ai_bytes byte size of ai_file
 set -euo pipefail
 
 if [ "$#" -ne 5 ]; then
@@ -27,20 +31,20 @@ if [ -s "$dlog" ]; then
   dload=$(awk -F'\t' 'BEGIN{m=0} $1+0>m {m=$1+0} END{print m}' "$dlog")
 fi
 
-# AppImage: ELF magic at offset 0 and "AI\x02" at offset 8
-main="$appdir/$dir"
+# AppImage: scan top-level regular files, in name order
+ai_file=-
+ai_bytes=-
 appimage=no
-main_bytes=-
-if [ -f "$main" ]; then
-  main_bytes=$(stat -c %s -- "$main")
-  elf=$(head -c 4 "$main" | od -An -tx1 | tr -d ' \n')
-  ai=$(dd if="$main" bs=1 skip=8 count=3 2>/dev/null | od -An -tx1 | tr -d ' \n')
+while IFS= read -r f; do
+  elf=$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')
+  ai=$(dd if="$f" bs=1 skip=8 count=3 2>/dev/null | od -An -tx1 | tr -d ' \n')
   if [ "$elf" = 7f454c46 ] && [ "$ai" = 414902 ]; then
+    ai_file=$(basename -- "$f")
+    ai_bytes=$(stat -c %s -- "$f")
     appimage=yes
+    break
   fi
-else
-  main_bytes=-
-fi
+done < <(find "$appdir" -mindepth 1 -maxdepth 1 -type f | sort)
 
 install=$(du -sb -- "$appdir" | cut -f1)
 if [ "$appimage" = yes ]; then
@@ -49,6 +53,6 @@ else
   install_field=$install
 fi
 
-printf '%s dload=%s install=%s appimage=%s main=%s\n' \
-  "$app" "$dload" "$install_field" "$appimage" "$main_bytes" > "$out"
+printf '%s dload=%s install=%s appimage=%s ai_file=%s ai_bytes=%s\n' \
+  "$app" "$dload" "$install_field" "$appimage" "$ai_file" "$ai_bytes" > "$out"
 cat "$out"
