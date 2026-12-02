@@ -38,13 +38,19 @@ on:
         required: false
         default: ''
         type: string
+      am_ref:
+        description: "AM commit SHA checked out for every job, so all jobs see the same install scripts"
+        required: false
+        default: "b3c18511c331bf7646dfaee860073897a070c60a"
+        type: string
 
 permissions:
   actions: write
   contents: write
 
 env:
-  REPO: ${{ github.repository_owner }}/AM
+  REPO: ivan-hc/AM
+  AM_REF: ${{ inputs.am_ref }}
   TOTEST: ${{ inputs.totest }}
   CHUNK_SIZE: ${{ inputs.chunk_size }}
   # List files (tested/excluded/appslist) are order-sensitive: comm --check-order
@@ -65,6 +71,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ env.REPO }}
+          ref: ${{ env.AM_REF }}
 
       - name: "Count programs 📊"
         if: inputs.reset_stats != 'true'
@@ -247,6 +254,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ env.REPO }}
+          ref: ${{ env.AM_REF }}
 
       - name: "Checkout AMCHECK"
         uses: actions/checkout@v7
@@ -312,6 +320,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ env.REPO }}
+          ref: ${{ env.AM_REF }}
 
       - name: "Checkout AMCHECK"
         uses: actions/checkout@v7
