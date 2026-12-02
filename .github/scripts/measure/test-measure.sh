@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Tests for measure-app.sh and download-shim.sh. Exit 0 only when all pass.
+# Needs curl and python3 (for the local HTTP server).
+set -uo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-$HOME}}/measure-test.XXXXXX") || exit 1
+trap 'kill "${srv:-}" 2>/dev/null; rm -rf "$work"' EXIT
+fail=0
+check() {  # check <name> <want> <got>
+  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: want [$2] got [$3]"; fail=1; fi
+}
+
+# fixture root with one AppImage-like app and one plain ELF app
+root="$work/opt"
+mkdir -p "$root/ai-app" "$root/elf-app"
+# AppImage: ELF magic, AI\x02 at offset 8, 1000 bytes total
+{ printf '\x7fELF'; printf '\x00\x00\x00\x00'; printf 'AI\x02'; head -c 989 /dev/zero; } > "$root/ai-app/ai-app"
+# plain ELF: ELF magic, no AI marker, 2000 bytes total
+{ printf '\x7fELF'; head -c 1996 /dev/zero; } > "$root/elf-app/elf-app"
+head -c 300 /dev/zero > "$root/elf-app/data.bin"
+
+printf '1000\tfoo.AppImage\twget\n400\tbig.tar.xz\tcurl\n' > "$work/dlog-ai"
+: > "$work/dlog-empty"
+
+bash "$here/measure-app.sh" "$root" ai-app ai-app "$work/dlog-ai" "$work/rec-ai" >/dev/null
+check "appimage record" "ai-app dload=1000 install=- appimage=yes main=1000" "$(cat "$work/rec-ai")"
+
+bash "$here/measure-app.sh" "$root" elf-app elf-app "$work/dlog-empty" "$work/rec-elf" >/dev/null
+du_bytes=$(du -sb "$root/elf-app" | cut -f1)
+check "elf record (no download logged)" "elf-app dload=0 install=$du_bytes appimage=no main=2000" "$(cat "$work/rec-elf")"
+
+# planted defect: AI marker one byte late must not count as an AppImage
+{ printf '\x7fELF'; printf '\x00\x00\x00\x00\x00AI\x02'; head -c 990 /dev/zero; } > "$root/elf-app/late"
+mkdir -p "$root/late-app" && cp "$root/elf-app/late" "$root/late-app/late-app"
+bash "$here/measure-app.sh" "$root" late-app late-app "$work/dlog-empty" "$work/rec-late" >/dev/null
+check "AI marker at offset 9 is not an AppImage" "late-app dload=0 install=$(du -sb "$root/late-app" | cut -f1) appimage=no main=1002" "$(cat "$work/rec-late")"
+
+# planted defect: missing directory must fail, not write an empty record
+if bash "$here/measure-app.sh" "$root" no-such-app x "$work/dlog-empty" "$work/rec-x" >/dev/null 2>&1; then
+  echo "FAIL missing directory was accepted"; fail=1
+else
+  echo "ok   missing directory refused"
+fi
+
+# shim: real curl through a local server, linked as "curl" on PATH
+srvdir="$work/srv"; mkdir -p "$srvdir/dl"
+head -c 12345 /dev/urandom > "$srvdir/dl/payload.tar.xz"
+(cd "$srvdir" && python3 -m http.server 18765 --bind 127.0.0.1 >/dev/null 2>&1) &
+srv=$!
+sleep 1
+shimdir="$work/bin"; mkdir -p "$shimdir"
+ln -s "$here/download-shim.sh" "$shimdir/curl"
+ln -s "$here/download-shim.sh" "$shimdir/wget"
+mkdir -p "$work/tmp" && cd "$work/tmp" || exit 1
+MEASURE_DLOG="$work/dlog-shim" PATH="$shimdir:$PATH" curl -fsS -o payload.tar.xz http://127.0.0.1:18765/dl/payload.tar.xz
+rc=$?
+check "shim passes curl exit code through" "0" "$rc"
+check "shim logs the downloaded size" "12345	./payload.tar.xz	curl" "$(cat "$work/dlog-shim" 2>/dev/null | head -1)"
+cd "$here"
+
+[ "$fail" -eq 0 ] && echo "all measure tests passed"
+exit "$fail"
