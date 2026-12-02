@@ -382,18 +382,16 @@ jobs:
           CHUNK="${{ matrix.chunk }}"
           mkdir -p results/job-$CHUNK
           if [ "$MEASURE" = true ]; then
-            # Download shim first on PATH: records each wget/curl file size.
-            SHIM="$RUNNER_TEMP/measure-bin"
-            mkdir -p "$SHIM"
-            ln -sf "$GITHUB_WORKSPACE/amcheck/.github/scripts/measure/download-shim.sh" "$SHIM/wget"
-            ln -sf "$GITHUB_WORKSPACE/amcheck/.github/scripts/measure/download-shim.sh" "$SHIM/curl"
-            export PATH="$SHIM:$PATH"
-            echo "measure: download shim active" | tee -a "$GITHUB_STEP_SUMMARY"
+            # Replaces /usr/bin/wget and curl on this runner (disposable).
+            # sudo resets PATH for install scripts, so a PATH entry would not reach them.
+            bash "$GITHUB_WORKSPACE/amcheck/.github/scripts/measure/install-shim.sh" \
+              "$GITHUB_WORKSPACE/amcheck/.github/scripts/measure/download-shim.sh"
+            echo "measure: download shim installed over /usr/bin/wget and curl" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           for app in ${{ matrix.files }}; do
             start=$(date +%s)
-            export MEASURE_DLOG="$RUNNER_TEMP/dlog-$app"
-            : > "$MEASURE_DLOG"
+            # Fixed log path: sudo drops environment variables before install scripts run.
+            if [ "$MEASURE" = true ]; then : > /opt/am-measure/dlog; fi
             TIMEOUT_S=$(( ${TIMEOUT:-23} * 60 ))
             out="results/job-$CHUNK/out-$app"
             if [ -f "static/skip-$app" ]; then
@@ -508,7 +506,7 @@ jobs:
                 # Measure before removal: the install is still on disk
                 if [ "$MEASURE" = true ]; then
                   bash "$GITHUB_WORKSPACE/amcheck/.github/scripts/measure/measure-app.sh" \
-                    /opt "$LASTDIR" "$app" "$MEASURE_DLOG" "results/job-$CHUNK/size-$app" \
+                    /opt "$LASTDIR" "$app" /opt/am-measure/dlog "results/job-$CHUNK/size-$app" \
                     || echo "measure failed for $app, no size record" | tee -a "$GITHUB_STEP_SUMMARY"
                 fi
 

@@ -53,10 +53,22 @@ shimdir="$work/bin"; mkdir -p "$shimdir"
 ln -s "$here/download-shim.sh" "$shimdir/curl"
 ln -s "$here/download-shim.sh" "$shimdir/wget"
 mkdir -p "$work/tmp" && cd "$work/tmp" || exit 1
-MEASURE_DLOG="$work/dlog-shim" PATH="$shimdir:$PATH" curl -fsS -o payload.tar.xz http://127.0.0.1:18765/dl/payload.tar.xz
+MEASURE_REAL=/usr/bin/curl MEASURE_DLOG="$work/dlog-shim" PATH="$shimdir:$PATH" curl -fsS -o payload.tar.xz http://127.0.0.1:18765/dl/payload.tar.xz
 rc=$?
 check "shim passes curl exit code through" "0" "$rc"
 check "shim logs the downloaded size" "12345	./payload.tar.xz	curl" "$(cat "$work/dlog-shim" 2>/dev/null | head -1)"
+# wget copies the server's Last-Modified onto the file. A file served with an old
+# mtime must still be recorded: the shim tests change time, not modification time.
+head -c 4321 /dev/urandom > "$srvdir/dl/old.bin"
+touch -d '2001-01-01 00:00:00 UTC' "$srvdir/dl/old.bin"
+mkdir -p "$work/tmp2" && cd "$work/tmp2" || exit 1
+MEASURE_REAL=/usr/bin/wget MEASURE_DLOG="$work/dlog-old" PATH="$shimdir:$PATH" wget -q http://127.0.0.1:18765/dl/old.bin
+check "shim records a file whose mtime is old (wget keeps server time)" "4321	./old.bin	wget" "$(cat "$work/dlog-old" 2>/dev/null | head -1)"
+cd "$here" || exit 1
+
+# planted defect: a shim whose real binary is missing must fail, not pass through silently
+MEASURE_REAL="$work/no-such-binary" MEASURE_DLOG="$work/dlog-x" "$here/download-shim.sh" >/dev/null 2>&1
+check "shim refuses a missing real binary (exit 127)" "127" "$?"
 cd "$here"
 
 [ "$fail" -eq 0 ] && echo "all measure tests passed"

@@ -1,17 +1,24 @@
 #!/usr/bin/env bash
-# Pass-through wrapper for wget and curl, installed under a directory that
-# comes first on PATH while sizes are measured. Name the link after the tool
-# (wget or curl); the wrapper runs the real binary from /usr/bin.
+# Pass-through wrapper for wget and curl. The sweep installs it over
+# /usr/bin/wget and /usr/bin/curl on the disposable runner, and keeps the
+# real binaries in /opt/am-measure/bin. It has to sit in /usr/bin: AM runs
+# install scripts with `sudo ./script`, and sudo resets PATH to secure_path,
+# so a PATH entry would be dropped. sudo also clears most environment
+# variables, so the log path is a fixed file, not an environment variable.
 #
 # After each call it records every regular file the call wrote in the
 # current directory and newer than the call's start, as
 #   <bytes><TAB><path><TAB><tool>
-# appended to $MEASURE_DLOG. Files written elsewhere (-O into another
-# directory) are not recorded; AM install scripts write into their tmp dir.
+# appended to the log. Files written elsewhere (-O into another directory)
+# are not recorded; AM install scripts write into their tmp dir.
+#
+# MEASURE_REAL and MEASURE_DLOG override the fixed paths. They are for the
+# tests only; sudo removes them in real runs.
 set -uo pipefail
 
 tool=$(basename "$0")
-real="/usr/bin/$tool"
+real="${MEASURE_REAL:-/opt/am-measure/bin/$tool}"
+log="${MEASURE_DLOG:-/opt/am-measure/dlog}"
 if [ ! -x "$real" ]; then
   echo "download-shim: $real not found" >&2
   exit 127
@@ -22,10 +29,10 @@ touch "$marker"
 "$real" "$@"
 rc=$?
 
-if [ -n "${MEASURE_DLOG:-}" ]; then
-  find . -maxdepth 1 -type f -newer "$marker" -print0 |
+if [ -n "$log" ]; then
+  find . -maxdepth 1 -type f -cnewer "$marker" -print0 |
     while IFS= read -r -d '' f; do
-      printf '%s\t%s\t%s\n' "$(stat -c %s -- "$f")" "$f" "$tool" >> "$MEASURE_DLOG"
+      printf '%s\t%s\t%s\n' "$(stat -c %s -- "$f")" "$f" "$tool" >> "$log"
     done
 fi
 rm -f "$marker"
