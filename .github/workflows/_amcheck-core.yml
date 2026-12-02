@@ -38,6 +38,11 @@ on:
         required: false
         default: ''
         type: string
+      measure:
+        description: "Size and requirement check: auto (run number multiple of 4), always, or never"
+        required: false
+        default: "auto"
+        type: string
       am_ref:
         description: "AM commit SHA checked out for every job, so all jobs see the same install scripts"
         required: false
@@ -134,6 +139,30 @@ jobs:
           if [[ "${{ steps.stats.outputs.excluded }}" != '0' ]]; then
             echo " ❌ ${{ steps.stats.outputs.excluded }} (excluded)" >> $GITHUB_STEP_SUMMARY
           fi
+
+  measure-gate:
+    name: "measure gate 📏"
+    if: inputs.reset_stats != 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      measure: ${{ steps.decide.outputs.measure }}
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+
+      - name: "Test gate 🧪"
+        run: bash .github/scripts/test-measure-gate.sh
+
+      - name: "Decide 📏"
+        id: decide
+        env:
+          MODE: ${{ inputs.measure }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          decision=$(bash .github/scripts/measure-gate.sh "$MODE" "$RUN_NUMBER")
+          echo "measure=$decision" >> "$GITHUB_OUTPUT"
+          echo "### 📏 size and requirements: measure=$decision (mode '${MODE:-auto}', run $RUN_NUMBER)" >> "$GITHUB_STEP_SUMMARY"
 
   generate-matrix:
     name: "matrix 🌀"

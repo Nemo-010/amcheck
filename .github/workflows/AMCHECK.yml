@@ -30,6 +30,15 @@ on:
         required: false
         default: ''
         type: integer
+      measure:
+        description: "Size and requirement check: auto (1 run in 4), always, or never"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - always
+          - never
 
   schedule:
     - cron: '0 * * * *'
@@ -56,4 +65,5 @@ jobs:
       retest_excluded: ${{ inputs.retest_excluded == true && 'true' || 'false' }}
       what_test: ${{ inputs.what_test }}
       how_many: ${{ inputs.how_many }}
+      measure: ${{ inputs.measure || 'auto' }}
     secrets: inherit
