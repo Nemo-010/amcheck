@@ -6,7 +6,7 @@
 # GitHub-hosted runner (RUNNER_ENVIRONMENT=github-hosted) or the operator
 # sets MEASURE_DISPOSABLE=1 for a throwaway machine.
 #
-# Real binaries are kept in /opt/am-measure/bin. Re-running is safe: an
+# Real binaries are kept in /var/lib/am-measure/bin. Re-running is safe: an
 # existing copy is not overwritten, so the shim is never copied as "real".
 set -euo pipefail
 
@@ -21,19 +21,19 @@ if [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ] && [ "${MEASURE_DISPOSABLE:-}"
 fi
 [ -x "$shim" ] || { echo "install-shim: $shim is not executable" >&2; exit 1; }
 
-sudo mkdir -p /opt/am-measure/bin
-sudo chmod 755 /opt/am-measure /opt/am-measure/bin
+sudo mkdir -p /var/lib/am-measure/bin
+sudo chmod 755 /var/lib/am-measure /var/lib/am-measure/bin
 for t in wget curl; do
-  if [ ! -x "/opt/am-measure/bin/$t" ]; then
+  if [ ! -x "/var/lib/am-measure/bin/$t" ]; then
     [ -x "/usr/bin/$t" ] || { echo "install-shim: /usr/bin/$t missing" >&2; exit 1; }
-    sudo cp -p "/usr/bin/$t" "/opt/am-measure/bin/$t"
+    sudo cp -p "/usr/bin/$t" "/var/lib/am-measure/bin/$t"
   fi
   sudo install -m 755 "$shim" "/usr/bin/$t"
 done
-sudo touch /opt/am-measure/dlog
-sudo chmod 666 /opt/am-measure/dlog
+sudo touch /var/lib/am-measure/dlog
+sudo chmod 666 /var/lib/am-measure/dlog
 # Check the path that sudo will use: the shim answers, and the real tool runs through it.
 for t in wget curl; do
   "/usr/bin/$t" --version >/dev/null
-  echo "install-shim: /usr/bin/$t -> shim, real at /opt/am-measure/bin/$t"
+  echo "install-shim: /usr/bin/$t -> shim, real at /var/lib/am-measure/bin/$t"
 done

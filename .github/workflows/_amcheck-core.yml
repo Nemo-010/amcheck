@@ -391,7 +391,7 @@ jobs:
           for app in ${{ matrix.files }}; do
             start=$(date +%s)
             # Fixed log path: sudo drops environment variables before install scripts run.
-            if [ "$MEASURE" = true ]; then : > /opt/am-measure/dlog; fi
+            if [ "$MEASURE" = true ]; then : > /var/lib/am-measure/dlog; fi
             TIMEOUT_S=$(( ${TIMEOUT:-23} * 60 ))
             out="results/job-$CHUNK/out-$app"
             if [ -f "static/skip-$app" ]; then
@@ -506,7 +506,7 @@ jobs:
                 # Measure before removal: the install is still on disk
                 if [ "$MEASURE" = true ]; then
                   bash "$GITHUB_WORKSPACE/amcheck/.github/scripts/measure/measure-app.sh" \
-                    /opt "$LASTDIR" "$app" /opt/am-measure/dlog "results/job-$CHUNK/size-$app" \
+                    /opt "$LASTDIR" "$app" /var/lib/am-measure/dlog "results/job-$CHUNK/size-$app" \
                     || echo "measure failed for $app, no size record" | tee -a "$GITHUB_STEP_SUMMARY"
                 fi
 

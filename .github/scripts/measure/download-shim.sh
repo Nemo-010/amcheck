@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pass-through wrapper for wget and curl. The sweep installs it over
 # /usr/bin/wget and /usr/bin/curl on the disposable runner, and keeps the
-# real binaries in /opt/am-measure/bin. It has to sit in /usr/bin: AM runs
+# real binaries in /var/lib/am-measure/bin. It has to sit in /usr/bin: AM runs
 # install scripts with `sudo ./script`, and sudo resets PATH to secure_path,
 # so a PATH entry would be dropped. sudo also clears most environment
 # variables, so the log path is a fixed file, not an environment variable.
@@ -17,8 +17,8 @@
 set -uo pipefail
 
 tool=$(basename "$0")
-real="${MEASURE_REAL:-/opt/am-measure/bin/$tool}"
-log="${MEASURE_DLOG:-/opt/am-measure/dlog}"
+real="${MEASURE_REAL:-/var/lib/am-measure/bin/$tool}"
+log="${MEASURE_DLOG:-/var/lib/am-measure/dlog}"
 if [ ! -x "$real" ]; then
   echo "download-shim: $real not found" >&2
   exit 127
