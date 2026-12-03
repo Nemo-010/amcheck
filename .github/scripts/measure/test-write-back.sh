@@ -42,6 +42,7 @@ glapp libGL.so.1 libnss3.so
 zk 
 bad-dload libz.so.1
 L
+# FIXTURE values, not measurements: the real probe for 007 gives needs_libraries_from_host.
 cat > "$res/probes" <<'L'
 007-nightfire-remastered opengl=yes vulkan=no
 glapp opengl=needs_libraries_from_host vulkan=needs_libraries_from_host
