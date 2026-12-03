@@ -73,6 +73,7 @@ done
 # Requirement records from measured runs (one line per app, latest run wins):
 #   results/requires      "<app> <REQUIRES entries>"
 #   results/requires-raw  "<app> <sonames the loader reported>"
+#   results/probes        "<app> opengl=<v> vulkan=<v>"
 # Consumed here, before results/ is rebuilt below.
 upsert_line() {  # upsert_line <file> <app> <line>
   local f=$1 a=$2 line=$3
@@ -89,22 +90,25 @@ for ReqDir in results/req-* results/job-*/req-*; do
   if [ -f "$ReqDir/requires-raw-$reqapp" ]; then
     upsert_line results/requires-raw "$reqapp" "$reqapp $(cat "$ReqDir/requires-raw-$reqapp")"
   fi
+  if [ -f "$ReqDir/probe-$reqapp" ]; then
+    upsert_line results/probes "$reqapp" "$reqapp $(cat "$ReqDir/probe-$reqapp")"
+  fi
   rm -rf "$ReqDir"
 done
-for f in requires requires-raw; do
+for f in requires requires-raw probes; do
   [ -f "results/$f" ] && sort -u "results/$f" -o "results/$f"
 done
 mkdir -p /tmp/keep
-for f in tested tested.prev excluded log sizes requires requires-raw; do
+for f in tested tested.prev excluded log sizes requires requires-raw probes; do
   [ -f "results/$f" ] && cp "results/$f" "/tmp/keep-$f"
 done
 rm -rf results
 mkdir -p results
-for f in tested tested.prev excluded log sizes requires requires-raw; do
+for f in tested tested.prev excluded log sizes requires requires-raw probes; do
   [ -f "/tmp/keep-$f" ] && cp "/tmp/keep-$f" "results/$f"
 done
 git add -A results
-if git status --porcelain -- results | grep -v -e 'results/tested$' -e 'results/tested.prev$' -e 'results/excluded$' -e 'results/log$' -e 'results/sizes$' -e 'results/requires$' -e 'results/requires-raw$' | grep -q '^A '; then
+if git status --porcelain -- results | grep -v -e 'results/tested$' -e 'results/tested.prev$' -e 'results/excluded$' -e 'results/log$' -e 'results/sizes$' -e 'results/requires$' -e 'results/requires-raw$' -e 'results/probes$' | grep -q '^A '; then
   echo "unexpected new tracked file under results/"
   exit 1
 fi

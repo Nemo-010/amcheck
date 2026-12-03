@@ -171,10 +171,13 @@ jobs:
         run: |
           docker build -q -t amcheck-req-base:local -f .github/scripts/measure/requirements-images/Dockerfile.base .github/scripts/measure/requirements-images
           docker build -q -t amcheck-req-xvfb:local -f .github/scripts/measure/requirements-images/Dockerfile.xvfb .github/scripts/measure/requirements-images
+          docker build -q -t amcheck-req-gl:local -f .github/scripts/measure/requirements-images/Dockerfile.gl .github/scripts/measure/requirements-images
 
       - name: "Test requirement check 🧪"
         if: ${{ steps.decide.outputs.measure == 'true' }}
-        run: bash .github/scripts/measure/test-requires.sh
+        run: |
+          bash .github/scripts/measure/test-requires.sh
+          bash .github/scripts/measure/test-probe.sh
 
   generate-matrix:
     name: "matrix 🌀"
@@ -383,6 +386,7 @@ jobs:
         run: |
           docker build -q -t amcheck-req-base:local -f amcheck/.github/scripts/measure/requirements-images/Dockerfile.base amcheck/.github/scripts/measure/requirements-images
           docker build -q -t amcheck-req-xvfb:local -f amcheck/.github/scripts/measure/requirements-images/Dockerfile.xvfb amcheck/.github/scripts/measure/requirements-images
+          docker build -q -t amcheck-req-gl:local -f amcheck/.github/scripts/measure/requirements-images/Dockerfile.gl amcheck/.github/scripts/measure/requirements-images
 
       - name: "Create directory"
         working-directory: programs/x86_64
@@ -531,6 +535,11 @@ jobs:
                   bash "$GITHUB_WORKSPACE/amcheck/.github/scripts/measure/requires-run.sh" \
                     /opt "$LASTDIR" "$app" "$gui" "results/job-$CHUNK/req-$app" \
                     || echo "requirement check failed for $app, no requires record" | tee -a "$GITHUB_STEP_SUMMARY"
+                  if [ "$gui" = yes ]; then
+                    bash "$GITHUB_WORKSPACE/amcheck/.github/scripts/measure/probe-run.sh" \
+                      /opt "$LASTDIR" "$app" "results/job-$CHUNK/req-$app" \
+                      || echo "probe failed for $app, no probe record" | tee -a "$GITHUB_STEP_SUMMARY"
+                  fi
                 fi
 
                 # Remove the application
