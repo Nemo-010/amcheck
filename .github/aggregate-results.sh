@@ -70,17 +70,40 @@ for SizeFile in results/size-* results/job-*/size-*; do
   rm -f "$SizeFile"
 done
 [ -f results/sizes ] && sort -u results/sizes -o results/sizes
+# Requirement records from measured runs (one line per app, latest run wins):
+#   results/requires      "<app> <REQUIRES entries>"
+#   results/requires-raw  "<app> <sonames the loader reported>"
+# Consumed here, before results/ is rebuilt below.
+upsert_line() {  # upsert_line <file> <app> <line>
+  local f=$1 a=$2 line=$3
+  if [ -f "$f" ]; then awk -v a="$a" '$1 != a' "$f" > "$f.tmp" && mv "$f.tmp" "$f"; fi
+  printf '%s\n' "$line" >> "$f"
+}
+for ReqDir in results/job-*/req-*; do
+  [ -d "$ReqDir" ] || continue
+  reqapp=${ReqDir##*/req-}
+  if [ -f "$ReqDir/requires-$reqapp" ]; then
+    upsert_line results/requires "$reqapp" "$reqapp $(cat "$ReqDir/requires-$reqapp")"
+  fi
+  if [ -f "$ReqDir/requires-raw-$reqapp" ]; then
+    upsert_line results/requires-raw "$reqapp" "$reqapp $(cat "$ReqDir/requires-raw-$reqapp")"
+  fi
+  rm -rf "$ReqDir"
+done
+for f in requires requires-raw; do
+  [ -f "results/$f" ] && sort -u "results/$f" -o "results/$f"
+done
 mkdir -p /tmp/keep
-for f in tested tested.prev excluded log sizes; do
+for f in tested tested.prev excluded log sizes requires requires-raw; do
   [ -f "results/$f" ] && cp "results/$f" "/tmp/keep-$f"
 done
 rm -rf results
 mkdir -p results
-for f in tested tested.prev excluded log sizes; do
+for f in tested tested.prev excluded log sizes requires requires-raw; do
   [ -f "/tmp/keep-$f" ] && cp "/tmp/keep-$f" "results/$f"
 done
 git add -A results
-if git status --porcelain -- results | grep -v -e 'results/tested$' -e 'results/tested.prev$' -e 'results/excluded$' -e 'results/log$' -e 'results/sizes$' | grep -q '^A '; then
+if git status --porcelain -- results | grep -v -e 'results/tested$' -e 'results/tested.prev$' -e 'results/excluded$' -e 'results/log$' -e 'results/sizes$' -e 'results/requires$' -e 'results/requires-raw$' | grep -q '^A '; then
   echo "unexpected new tracked file under results/"
   exit 1
 fi

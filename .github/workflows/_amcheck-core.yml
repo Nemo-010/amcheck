@@ -166,6 +166,16 @@ jobs:
           echo "measure=$decision" >> "$GITHUB_OUTPUT"
           echo "### 📏 size and requirements: measure=$decision (mode '${MODE:-auto}', run $RUN_NUMBER)" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: "Build requirement images 🐳"
+        if: ${{ steps.decide.outputs.measure == 'true' }}
+        run: |
+          docker build -q -t amcheck-req-base:local -f .github/scripts/measure/requirements-images/Dockerfile.base .github/scripts/measure/requirements-images
+          docker build -q -t amcheck-req-xvfb:local -f .github/scripts/measure/requirements-images/Dockerfile.xvfb .github/scripts/measure/requirements-images
+
+      - name: "Test requirement check 🧪"
+        if: ${{ steps.decide.outputs.measure == 'true' }}
+        run: bash .github/scripts/measure/test-requires.sh
+
   generate-matrix:
     name: "matrix 🌀"
     if: inputs.reset_stats != 'true'
@@ -368,6 +378,12 @@ jobs:
       - name: "Setup runner"
         uses: ./amcheck/.github/actions/setup-runner
 
+      - name: "Build requirement images 🐳"
+        if: ${{ needs.measure-gate.outputs.measure == 'true' }}
+        run: |
+          docker build -q -t amcheck-req-base:local -f amcheck/.github/scripts/measure/requirements-images/Dockerfile.base amcheck/.github/scripts/measure/requirements-images
+          docker build -q -t amcheck-req-xvfb:local -f amcheck/.github/scripts/measure/requirements-images/Dockerfile.xvfb amcheck/.github/scripts/measure/requirements-images
+
       - name: "Create directory"
         working-directory: programs/x86_64
         run: |
@@ -508,6 +524,13 @@ jobs:
                   bash "$GITHUB_WORKSPACE/amcheck/.github/scripts/measure/measure-app.sh" \
                     /opt "$LASTDIR" "$app" /var/lib/am-measure/dlog "results/job-$CHUNK/size-$app" \
                     || echo "measure failed for $app, no size record" | tee -a "$GITHUB_STEP_SUMMARY"
+                  # Requirements: gui=yes only when AM wrote a launcher with Exec=<app>
+                  gui=no
+                  if grep -qs "^Exec=$app\\b" /usr/local/share/applications/*AM.desktop 2>/dev/null; then gui=yes; fi
+                  mkdir -p "results/job-$CHUNK/req-$app"
+                  bash "$GITHUB_WORKSPACE/amcheck/.github/scripts/measure/requires-run.sh" \
+                    /opt "$LASTDIR" "$app" "$gui" "results/job-$CHUNK/req-$app" \
+                    || echo "requirement check failed for $app, no requires record" | tee -a "$GITHUB_STEP_SUMMARY"
                 fi
 
                 # Remove the application
