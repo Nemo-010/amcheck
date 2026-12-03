@@ -21,6 +21,9 @@ if [ "$#" -ne 2 ]; then
   exit 2
 fi
 site=$1 res=$2
+# docker -v needs absolute paths: a relative "site" would name a volume
+site=$(cd "$site" && pwd) || exit 1
+res=$(cd "$res" && pwd) || exit 1
 apps_dir="$site/apps"
 [ -d "$apps_dir" ] || { echo "write-back: no $apps_dir" >&2; exit 1; }
 image=${SITE_TOOL_IMAGE:-registry.gitlab.com/kazam0180/pla-site-tool@sha256:68d5c14834ad12b106267109fc2c12ad9fccf4ce69444b2a4a238f6c13906f0d}

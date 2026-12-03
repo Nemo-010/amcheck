@@ -18,6 +18,10 @@ if [ "$#" -ne 3 ]; then
   exit 2
 fi
 site=$1 res=$2 out=$3
+mkdir -p "$out"
+site=$(cd "$site" && pwd) || exit 1
+res=$(cd "$res" && pwd) || exit 1
+out=$(cd "$out" && pwd) || exit 1
 [ -d "$site/.git" ] || { echo "pack-app-fields: $site is not a git checkout" >&2; exit 1; }
 [ -f "$res/write-back.txt" ] || { echo "pack-app-fields: no $res/write-back.txt (run write-back.sh first)" >&2; exit 1; }
 mkdir -p "$out"

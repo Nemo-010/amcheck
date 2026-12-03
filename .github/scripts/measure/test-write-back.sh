@@ -38,7 +38,8 @@ printf 'bad-dload dload=abc install=- appimage=no ai_file=- ai_bytes=-\n' >> "$r
 printf 'bad-dload libz.so.1\n' >> "$res/requires-raw"
 for f in 007-nightfire-remastered zk fx-gl bad-dload; do cp "$site/apps/$f" "$work/before-$f"; done
 
-SITE_TOOL_IMAGE="$image" bash "$here/write-back.sh" "$site" "$res" > "$work/run.txt" 2>&1
+# relative paths on purpose: docker -v with a relative path names a volume
+(cd "$work" && SITE_TOOL_IMAGE="$image" bash "$here/write-back.sh" site results > "$work/run.txt" 2>&1)
 echo "write-back exit $?"
 
 # 1. measured OpenGL-less app, host libraries: SIZE, then the real entries and the marker
