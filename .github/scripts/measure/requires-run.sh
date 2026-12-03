@@ -22,7 +22,8 @@ root=$1 dir=$2 app=$3 gui=$4 out=$5
 tree="$root/$dir"
 [ -d "$tree" ] || { echo "requires-run: no directory $tree" >&2; exit 1; }
 case "$gui" in yes | no) ;; *) echo "requires-run: gui must be yes or no" >&2; exit 2 ;; esac
-base=${REQ_BASE:-amcheck-req-base:local}
+# mount mode needs libfuse2 in the static and runtime container; extract mode must not have it
+base=${REQ_BASE:-$([ "${REQ_APPIMAGE_MODE:-extract}" = mount ] && echo amcheck-req-fuse:local || echo amcheck-req-base:local)}
 xvfb_img=${REQ_XVFB:-amcheck-req-xvfb:local}
 secs=${REQ_SECS:-30}
 mkdir -p "$out" || exit 1
