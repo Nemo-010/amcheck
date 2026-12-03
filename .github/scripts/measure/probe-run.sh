@@ -7,7 +7,9 @@
 # Rule: a verdict is yes or no only when both runs agree. Otherwise unknown.
 #   yes      the app launched and loaded the API library, in both runs
 #   no       the app launched and did not load it, in both runs
-#   unknown  the app did not launch, or the runs disagree
+#   needs_libraries_from_host  the loader stopped the app on a missing library
+#                              in both runs
+#   unknown  the app did not launch for another reason, or the runs disagree
 #
 # Env: PROBE_GL_IMAGE  (default amcheck-req-gl:local)
 #      REQ_XVFB        (default amcheck-req-xvfb:local)
@@ -55,7 +57,7 @@ for api in opengl vulkan; do
       -e APPIMAGE_EXTRACT_AND_RUN=1 ${icd:+-e VK_ICD_FILENAMES=$icd} \
       -v "$tree":/app:ro -v "$xdir":/tmp/.X11-unix -v "$here":/scripts:ro \
       "$gl_img" bash /scripts/probe-inside.sh /app "$app" "$secs" "$api" > "$txt" 2>&1
-    v=$(sed -n 's/.*verdict=\([a-z]*\).*/\1/p' "$txt" | head -1)
+    v=$(sed -n 's/.*verdict=\([a-z_]*\).*/\1/p' "$txt" | head -1)
     verdict["$api$run"]=${v:-unknown}
   done
   a=${verdict[${api}1]}

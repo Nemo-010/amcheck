@@ -64,8 +64,11 @@ int main(void) {
   return 0;
 }
 C
+cat > "$work/exits.c" <<'C'
+int main(void) { return 3; }
+C
 fx="$work/opt"
-for n in gl vk none missing; do mkdir -p "$fx/fx-$n"; gcc -o "$fx/fx-$n/fx-$n" "$work/$n.c" -ldl || { echo "gcc failed for $n"; exit 1; }; done
+for n in gl vk none missing exits; do mkdir -p "$fx/fx-$n"; gcc -o "$fx/fx-$n/fx-$n" "$work/$n.c" -ldl || { echo "gcc failed for $n"; exit 1; }; done
 
 run() {  # run <app> -> "opengl=<v> vulkan=<v>"
   rm -rf "$work/out-$1"
@@ -75,7 +78,8 @@ run() {  # run <app> -> "opengl=<v> vulkan=<v>"
 check "GL fixture loads libGL: opengl yes, no vulkan" "opengl=yes vulkan=no" "$(run gl)"
 check "Vulkan fixture creates an instance: vulkan yes, no opengl" "opengl=no vulkan=yes" "$(run vk)"
 check "program with no GL or Vulkan: both no" "opengl=no vulkan=no" "$(run none)"
-check "program that cannot start: both unknown" "opengl=unknown vulkan=unknown" "$(run missing)"
+check "loader stops on a missing library: needs_libraries_from_host" "opengl=needs_libraries_from_host vulkan=needs_libraries_from_host" "$(run missing)"
+check "program exits with no loader error: both unknown" "opengl=unknown vulkan=unknown" "$(run exits)"
 
 [ "$fail" -eq 0 ] && echo "all probe tests passed"
 exit "$fail"

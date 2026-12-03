@@ -7,7 +7,9 @@
 #   libs      the GL or Vulkan libraries mapped into the app's process tree
 #   verdict   yes  launched and the API library is mapped (the app uses it)
 #             no   launched and the API library is not mapped
-#             unknown  did not launch, so nothing can be said
+#             needs_libraries_from_host  the loader stopped the app on a library
+#                  the probe image lacks; nothing can be said about GL or Vulkan
+#             unknown  did not launch for another reason (exit, crash)
 # maps show resolved file names (libvulkan.so.1.3.275), so patterns match the
 # soname followed by a dot or the end of the name.
 # opengl maps: libGL.so.1, libEGL.so*, libGLX*, libGLESv2.so*
@@ -72,6 +74,10 @@ if [ "$launched" = yes ]; then
   else
     if has '^libvulkan\.so\.1(\.|$)' && has '^libvulkan_lvp\.so'; then verdict=yes; else verdict=no; fi
   fi
+elif [ "$loader_error" = yes ]; then
+  # The loader stopped the app on a library the probe image does not have.
+  # The app may need GL or Vulkan after that library loads, so no verdict.
+  verdict=needs_libraries_from_host
 fi
 
 echo "launched=$launched loader_error=$loader_error verdict=$verdict"
