@@ -12,6 +12,8 @@
 #       FUSE2    when fuse2=yes (fuse-check.sh: the AppImage needs libfuse.so.2)
 #       then one entry per remaining soname (soname-name.sh rule).
 #     A libfuse.so.* soname is dropped when FUSE2 is listed.
+#     The Host_Libraries marker adds its entry only when that entry is not
+#     already listed (the same soname can be in both places).
 #     A soname the probe already covers is dropped: libGL/libEGL/libGLX/
 #     libGLESv2 when opengl=yes, libvulkan.so.* when vulkan=yes.
 #     Prints nothing when the list is empty.
@@ -67,7 +69,11 @@ requires_words() {  # requires_words <raw-file> <probe-line>
   done < "$raw"
   if [ -n "$first" ]; then
     entry=$(bash "$here/soname-name.sh" "$first")
-    words="${words:+$words }$entry Host_Libraries"
+    # the entry is already listed when the sonames named it: list the marker only
+    case " $words " in
+      *" $entry "*) words="${words:+$words }Host_Libraries" ;;
+      *) words="${words:+$words }$entry Host_Libraries" ;;
+    esac
   elif [ "$gl" = needs_libraries_from_host ] || [ "$vk" = needs_libraries_from_host ]; then
     words="${words:+$words }Host_Libraries"
   fi

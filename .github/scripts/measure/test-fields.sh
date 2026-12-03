@@ -31,5 +31,13 @@ check "FUSE2 replaces a libfuse soname" "FUSE2 nss3" "$(requires_words "$work/ra
 check "no FUSE2 keeps a libfuse soname" "fuse2 nss3" "$(requires_words "$work/rawfuse" 'opengl=no vulkan=no opengl_missing=- vulkan_missing=-' no)"
 check "FUSE2 with host libraries marker" "FUSE2 nss3 asound2 Host_Libraries" "$(requires_words "$work/raw" 'opengl=needs_libraries_from_host vulkan=needs_libraries_from_host opengl_missing=libasound.so.2 vulkan_missing=-' yes)"
 
+printf 'libglib-2.0.so.0\nlibnss3.so\n' > "$work/rawglib"
+check "marker entry already listed: marker only, no duplicate" \
+  "glib-2.0 nss3 Host_Libraries" \
+  "$(requires_words "$work/rawglib" 'opengl=needs_libraries_from_host vulkan=needs_libraries_from_host opengl_missing=libglib-2.0.so.0 vulkan_missing=libglib-2.0.so.0')"
+check "marker entry not listed: entry and marker" \
+  "nss3 glib-2.0 Host_Libraries" \
+  "$(requires_words "$work/raw" 'opengl=needs_libraries_from_host vulkan=needs_libraries_from_host opengl_missing=libglib-2.0.so.0 vulkan_missing=libglib-2.0.so.0')"
+
 [ "$fail" -eq 0 ] && echo "all field tests passed"
 exit "$fail"
