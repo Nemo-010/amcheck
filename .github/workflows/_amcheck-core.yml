@@ -616,6 +616,21 @@ jobs:
       - name: "Process log results"
         run: bash .github/aggregate-results.sh
 
+      - name: "Upload aggregated results ⬆️"
+        if: ${{ needs.run-actions.result != 'skipped' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: aggregated-results
+          if-no-files-found: ignore
+          retention-days: 14
+          compression-level: 0
+          path: |
+            results/sizes
+            results/requires
+            results/requires-raw
+            results/probes
+            results/excluded
+
       - name: "Show results"
         if: ${{ needs.generate-matrix.outputs.skip != 'true' && inputs.reset_stats != 'true' }}
         run: |
@@ -694,6 +709,54 @@ jobs:
             git commit -m "check"
             git push --force-with-lease && echo "sync successfull (2nd attempt)" >> $GITHUB_STEP_SUMMARY || (git diff && git status && exit 1)
           fi
+
+  app-fields:
+    name: "app fields 🧾"
+    needs: [measure-gate, update-results]
+    if: ${{ needs.measure-gate.outputs.measure == 'true' && needs.update-results.result == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      # Site repo commit the fields are computed against: Portable-Linux-Apps/Portable-Linux-Apps.github.io main at c016987d (2026-12-03)
+      SITE_REF: c016987dd9bcb9d33534bdbeed13246ed962b9ff
+    steps:
+      - name: "Checkout AMCHECK"
+        uses: actions/checkout@v7
+        with:
+          path: amcheck
+
+      - name: "Download aggregated results"
+        uses: actions/download-artifact@v8
+        with:
+          name: aggregated-results
+          path: results
+
+      - name: "Checkout site"
+        uses: actions/checkout@v7
+        with:
+          repository: Portable-Linux-Apps/Portable-Linux-Apps.github.io
+          ref: ${{ env.SITE_REF }}
+          path: site
+          persist-credentials: false
+
+      - name: "Write fields 📝"
+        run: bash amcheck/.github/scripts/measure/write-back.sh site results
+
+      - name: "Pack fields 📦"
+        env:
+          AM_SHA: ${{ env.AM_REF }}
+        run: |
+          RUNNER_IMAGE="${ImageOS:-unknown}-${ImageVersion:-unknown}" \
+            bash amcheck/.github/scripts/measure/pack-app-fields.sh site results out
+
+      - name: "Upload fields ⬆️"
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pla-app-fields
+          path: out
+          if-no-files-found: error
+          retention-days: 14
 
   verdict:
     name: "verdict 📋"
