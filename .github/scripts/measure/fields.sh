@@ -42,7 +42,18 @@ requires_words() {  # requires_words <raw-file> <probe-line>
   vk=$(_field_value vulkan "$probe" || echo unknown)
   [ "$gl" = yes ] && words="OpenGL"
   [ "$vk" = yes ] && words="${words:+$words }Vulkan"
-  [ -f "$raw" ] || { printf '%s\n' "$words"; return 0; }
+  # Host_Libraries: the probe stopped on a library outside its image. The
+  # marker follows the first such library the probe reported (opengl run
+  # first, then vulkan), as its entry, e.g. "asound2 Host_Libraries".
+  local glm vkm first=""
+  glm=$(_field_value opengl_missing "$probe" || echo -)
+  vkm=$(_field_value vulkan_missing "$probe" || echo -)
+  if [ "$gl" = needs_libraries_from_host ] || [ "$vk" = needs_libraries_from_host ]; then
+    if [ "$gl" = needs_libraries_from_host ] && [ "$glm" != - ]; then first=$glm
+    elif [ "$vk" = needs_libraries_from_host ] && [ "$vkm" != - ]; then first=$vkm
+    fi
+  fi
+  [ -f "$raw" ] || raw=/dev/null
   while IFS= read -r s; do
     [ -n "$s" ] || continue
     if [ "$gl" = yes ] && printf '%s\n' "$s" | grep -qE '^libGL\.so\.|^libEGL\.so|^libGLX|^libGLESv2\.so'; then continue; fi
@@ -50,5 +61,11 @@ requires_words() {  # requires_words <raw-file> <probe-line>
     entry=$(bash "$here/soname-name.sh" "$s")
     words="${words:+$words }$entry"
   done < "$raw"
+  if [ -n "$first" ]; then
+    entry=$(bash "$here/soname-name.sh" "$first")
+    words="${words:+$words }$entry Host_Libraries"
+  elif [ "$gl" = needs_libraries_from_host ] || [ "$vk" = needs_libraries_from_host ]; then
+    words="${words:+$words }Host_Libraries"
+  fi
   printf '%s\n' "$words"
 }

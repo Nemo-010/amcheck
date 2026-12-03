@@ -46,7 +46,7 @@ docker run -d --rm --name "$xname" -v "$xdir":/tmp/.X11-unix "$xvfb_img" \
 for _ in $(seq 1 30); do [ -S "$xdir/X99" ] && break; sleep 1; done
 [ -S "$xdir/X99" ] || { echo "probe-run: Xvfb socket never appeared" >&2; exit 1; }
 
-declare -A verdict
+declare -A verdict miss
 for api in opengl vulkan; do
   icd=""
   [ "$api" = vulkan ] && icd="/usr/share/vulkan/icd.d/lvp_icd.json"
@@ -59,11 +59,16 @@ for api in opengl vulkan; do
       "$gl_img" bash /scripts/probe-inside.sh /app "$app" "$secs" "$api" > "$txt" 2>&1
     v=$(sed -n 's/.*verdict=\([a-z_]*\).*/\1/p' "$txt" | head -1)
     verdict["$api$run"]=${v:-unknown}
+    m=$(sed -n 's/.*missing=\([^ ]*\).*/\1/p' "$txt" | head -1)
+    miss["$api$run"]=${m:--}
   done
   a=${verdict[${api}1]}
   b=${verdict[${api}2]}
   if [ "$a" = "$b" ] && [ "$a" != unknown ]; then v=$a; else v=unknown; fi
   verdict[$api]=$v
+  # the missing library counts only when both runs name the same one
+  if [ "${miss[${api}1]}" = "${miss[${api}2]}" ]; then mv=${miss[${api}1]}; else mv=-; fi
+  miss[$api]=$mv
 done
-echo "opengl=${verdict[opengl]} vulkan=${verdict[vulkan]}" > "$out/probe-$app"
+echo "opengl=${verdict[opengl]} vulkan=${verdict[vulkan]} opengl_missing=${miss[opengl]} vulkan_missing=${miss[vulkan]}" > "$out/probe-$app"
 echo "probe $app: $(cat "$out/probe-$app") (runs: opengl ${verdict[opengl1]}/${verdict[opengl2]}, vulkan ${verdict[vulkan1]}/${verdict[vulkan2]})"

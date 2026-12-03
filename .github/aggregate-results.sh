@@ -85,13 +85,13 @@ for ReqDir in results/req-* results/job-*/req-*; do
   [ -d "$ReqDir" ] || continue
   reqapp=${ReqDir##*/req-}
   if [ -f "$ReqDir/requires-$reqapp" ]; then
-    upsert_line results/requires "$reqapp" "$reqapp $(cat "$ReqDir/requires-$reqapp")"
+    upsert_line results/requires "$reqapp" "$reqapp $(paste -sd' ' "$ReqDir/requires-$reqapp")"
   fi
   if [ -f "$ReqDir/requires-raw-$reqapp" ]; then
-    upsert_line results/requires-raw "$reqapp" "$reqapp $(cat "$ReqDir/requires-raw-$reqapp")"
+    upsert_line results/requires-raw "$reqapp" "$reqapp $(paste -sd' ' "$ReqDir/requires-raw-$reqapp")"
   fi
   if [ -f "$ReqDir/probe-$reqapp" ]; then
-    upsert_line results/probes "$reqapp" "$reqapp $(cat "$ReqDir/probe-$reqapp")"
+    upsert_line results/probes "$reqapp" "$reqapp $(paste -sd' ' "$ReqDir/probe-$reqapp")"
   fi
   rm -rf "$ReqDir"
 done

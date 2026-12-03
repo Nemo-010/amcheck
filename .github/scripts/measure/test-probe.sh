@@ -75,11 +75,11 @@ run() {  # run <app> -> "opengl=<v> vulkan=<v>"
   PROBE_SECS=6 bash "$here/probe-run.sh" "$fx" "fx-$1" "fx-$1" "$work/out-$1" >/dev/null 2>&1
   cat "$work/out-$1/probe-fx-$1" 2>/dev/null
 }
-check "GL fixture loads libGL: opengl yes, no vulkan" "opengl=yes vulkan=no" "$(run gl)"
-check "Vulkan fixture creates an instance: vulkan yes, no opengl" "opengl=no vulkan=yes" "$(run vk)"
-check "program with no GL or Vulkan: both no" "opengl=no vulkan=no" "$(run none)"
-check "loader stops on a missing library: needs_libraries_from_host" "opengl=needs_libraries_from_host vulkan=needs_libraries_from_host" "$(run missing)"
-check "program exits with no loader error: both unknown" "opengl=unknown vulkan=unknown" "$(run exits)"
+check "GL fixture loads libGL: opengl yes, no vulkan" "opengl=yes vulkan=no opengl_missing=- vulkan_missing=-" "$(run gl)"
+check "Vulkan fixture creates an instance: vulkan yes, no opengl" "opengl=no vulkan=yes opengl_missing=- vulkan_missing=-" "$(run vk)"
+check "program with no GL or Vulkan: both no" "opengl=no vulkan=no opengl_missing=- vulkan_missing=-" "$(run none)"
+check "loader stops on a missing library: needs_libraries_from_host" "opengl=needs_libraries_from_host vulkan=needs_libraries_from_host opengl_missing=libnosuchthing.so.9 vulkan_missing=libnosuchthing.so.9" "$(run missing)"
+check "program exits with no loader error: both unknown" "opengl=unknown vulkan=unknown opengl_missing=- vulkan_missing=-" "$(run exits)"
 
 [ "$fail" -eq 0 ] && echo "all probe tests passed"
 exit "$fail"

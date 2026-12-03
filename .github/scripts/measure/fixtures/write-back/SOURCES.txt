@@ -1,0 +1,13 @@
+Golden inputs for test-write-back.sh. Every value here is a measured output.
+
+007/   from Nemo-010/amcheck-measure results/ on main, written by run 47027181923
+       (measure=always, success). sizes, requires-raw, probes, requires are the
+       files the aggregator wrote. Verified with gh api on that repo.
+zk/    the size and requirement lines from run 47009505901 (zk job log):
+         "zk dload=11082007 install=19434125 appimage=no"
+         "requires zk: raw=[] entries=[] run1=0 run2=0"
+       zk is a CLI app, so it has no probe line.
+fx-gl/ produced by running requires-run.sh and probe-run.sh on a compiled
+       program that dlopens libGL.so.1 and sleeps (commands in the commit
+       message of this file's commit). Local run, ubuntu:24.04 base digest
+       261d8cb4..., Mesa image amcheck-req-gl:local.

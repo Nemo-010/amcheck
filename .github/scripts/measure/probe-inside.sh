@@ -5,6 +5,7 @@
 #   launched  yes when the app or a child process is still alive and wrote no
 #             loader error; no otherwise
 #   libs      the GL or Vulkan libraries mapped into the app's process tree
+#   missing   the first soname the loader reported missing, or "-"
 #   verdict   yes  launched and the API library is mapped (the app uses it)
 #             no   launched and the API library is not mapped
 #             needs_libraries_from_host  the loader stopped the app on a library
@@ -56,6 +57,11 @@ for p in $pids; do [ -d "/proc/$p" ] && alive=yes; done
 loader_error=no
 if grep -qE 'error while loading shared libraries|cannot open shared object file' "$err"; then loader_error=yes; fi
 
+# First library the loader reports missing, in the order it stopped on.
+missing=$({ sed -n 's/.*error while loading shared libraries: \([^:]*\):.*/\1/p' "$err"
+            sed -n 's/^\(lib[^:[:space:]]*\): cannot open shared object file.*/\1/p' "$err"; } | head -n 1)
+missing=${missing:--}
+
 libs=""
 for p in $pids; do
   [ -r "/proc/$p/maps" ] || continue
@@ -80,7 +86,7 @@ elif [ "$loader_error" = yes ]; then
   verdict=needs_libraries_from_host
 fi
 
-echo "launched=$launched loader_error=$loader_error verdict=$verdict"
+echo "launched=$launched loader_error=$loader_error verdict=$verdict missing=$missing"
 echo "libs=$libs"
 # stderr is the evidence for a failed launch
 [ "$launched" = no ] && head -n 5 "$err" >&2
