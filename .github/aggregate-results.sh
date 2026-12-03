@@ -90,25 +90,29 @@ for ReqDir in results/req-* results/job-*/req-*; do
   if [ -f "$ReqDir/requires-raw-$reqapp" ]; then
     upsert_line results/requires-raw "$reqapp" "$reqapp $(paste -sd' ' "$ReqDir/requires-raw-$reqapp")"
   fi
+  # the app's ldd check found missing libraries (results/static-missing: one app per line)
+  if [ -e "$ReqDir/static-missing-$reqapp" ]; then
+    printf '%s\n' "$reqapp" >> results/static-missing
+  fi
   if [ -f "$ReqDir/probe-$reqapp" ]; then
     upsert_line results/probes "$reqapp" "$reqapp $(paste -sd' ' "$ReqDir/probe-$reqapp")"
   fi
   rm -rf "$ReqDir"
 done
-for f in requires requires-raw probes; do
+for f in requires requires-raw probes static-missing; do
   [ -f "results/$f" ] && sort -u "results/$f" -o "results/$f"
 done
 mkdir -p /tmp/keep
-for f in tested tested.prev excluded log sizes requires requires-raw probes; do
+for f in tested tested.prev excluded log sizes requires requires-raw probes static-missing; do
   [ -f "results/$f" ] && cp "results/$f" "/tmp/keep-$f"
 done
 rm -rf results
 mkdir -p results
-for f in tested tested.prev excluded log sizes requires requires-raw probes; do
+for f in tested tested.prev excluded log sizes requires requires-raw probes static-missing; do
   [ -f "/tmp/keep-$f" ] && cp "/tmp/keep-$f" "results/$f"
 done
 git add -A results
-if git status --porcelain -- results | grep -v -e 'results/tested$' -e 'results/tested.prev$' -e 'results/excluded$' -e 'results/log$' -e 'results/sizes$' -e 'results/requires$' -e 'results/requires-raw$' -e 'results/probes$' | grep -q '^A '; then
+if git status --porcelain -- results | grep -v -e 'results/tested$' -e 'results/tested.prev$' -e 'results/excluded$' -e 'results/log$' -e 'results/sizes$' -e 'results/requires$' -e 'results/requires-raw$' -e 'results/probes$' -e 'results/static-missing$' | grep -q '^A '; then
   echo "unexpected new tracked file under results/"
   exit 1
 fi

@@ -5,7 +5,7 @@
 #     "<app> dload=N install=X|- ..." -> "N" or "N X" (SIZE value, bytes).
 #     Prints nothing when dload is 0 (no download was logged).
 #
-#   requires_words <raw-sonames-file> <probe-line> [fuse2]
+#   requires_words <raw-sonames-file> <probe-line> [fuse2] [ldd-missing]
 #     Prints the REQUIRES words, space separated, features first:
 #       OpenGL   when the probe says opengl=yes
 #       Vulkan   when the probe says vulkan=yes
@@ -39,7 +39,7 @@ size_field() {
 }
 
 requires_words() {  # requires_words <raw-file> <probe-line>
-  local raw=$1 probe=$2 fuse=${3:-no} here
+  local raw=$1 probe=$2 fuse=${3:-no} ldd_missing=${4:-no} here
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
   local gl vk words="" s entry
   gl=$(_field_value opengl "$probe" || echo unknown)
@@ -47,9 +47,12 @@ requires_words() {  # requires_words <raw-file> <probe-line>
   [ "$gl" = yes ] && words="OpenGL"
   [ "$vk" = yes ] && words="${words:+$words }Vulkan"
   [ "$fuse" = yes ] && words="${words:+$words }FUSE2"
-  # Host_Libraries: the probe stopped on a library outside its image. The
-  # marker follows the first such library the probe reported (opengl run
-  # first, then vulkan), as its entry, e.g. "asound2 Host_Libraries".
+  # Host_Libraries: the app needs libraries from the host. That is an ldd miss
+  # (ldd-missing=yes), or the probe stopping on a library outside its image.
+  # A library the runtime check found missing is not a host need: the probe
+  # image supplies GL and Vulkan. With a probe stop the marker follows the
+  # first library the probe reported (opengl run first, then vulkan), as its
+  # entry, e.g. "asound2 Host_Libraries".
   local glm vkm first=""
   glm=$(_field_value opengl_missing "$probe" || echo -)
   vkm=$(_field_value vulkan_missing "$probe" || echo -)
@@ -58,6 +61,8 @@ requires_words() {  # requires_words <raw-file> <probe-line>
     elif [ "$vk" = needs_libraries_from_host ] && [ "$vkm" != - ]; then first=$vkm
     fi
   fi
+  # the ldd check found missing libraries: the app needs the host
+  local host_needed=$ldd_missing
   [ -f "$raw" ] || raw=/dev/null
   while IFS= read -r s; do
     [ -n "$s" ] || continue
@@ -74,7 +79,7 @@ requires_words() {  # requires_words <raw-file> <probe-line>
       *" $entry "*) words="${words:+$words }Host_Libraries" ;;
       *) words="${words:+$words }$entry Host_Libraries" ;;
     esac
-  elif [ "$gl" = needs_libraries_from_host ] || [ "$vk" = needs_libraries_from_host ]; then
+  elif [ "$gl" = needs_libraries_from_host ] || [ "$vk" = needs_libraries_from_host ] || [ "$host_needed" = yes ]; then
     words="${words:+$words }Host_Libraries"
   fi
   printf '%s\n' "$words"

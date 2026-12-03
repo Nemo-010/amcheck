@@ -27,6 +27,8 @@ res="$work/results"; mkdir -p "$res"
 cat "$G/007/sizes" "$G/zk/sizes" "$G/fx-gl/sizes" > "$res/sizes"
 cat "$G/007/requires-raw" "$G/zk/requires-raw" "$G/fx-gl/requires-raw" > "$res/requires-raw"
 cat "$G/007/probes" "$G/fx-gl/probes" > "$res/probes"
+# apps whose ldd check found missing libraries (golden: from the run)
+cat "$G/007/static-missing" 2>/dev/null > "$res/static-missing" || : > "$res/static-missing"
 
 # site: real app files, one test-only copy, and one planted bad size
 site="$work/site"; mkdir -p "$site/apps"

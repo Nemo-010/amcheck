@@ -39,5 +39,14 @@ check "marker entry not listed: entry and marker" \
   "nss3 glib-2.0 Host_Libraries" \
   "$(requires_words "$work/raw" 'opengl=needs_libraries_from_host vulkan=needs_libraries_from_host opengl_missing=libglib-2.0.so.0 vulkan_missing=libglib-2.0.so.0')"
 
+check "ldd found missing libraries, no probe: entries and marker" \
+  "nss3 Host_Libraries" \
+  "$(requires_words "$work/raw" '' no yes)"
+check "runtime-only missing library (no ldd miss): no marker" \
+  "OpenGL nss3" \
+  "$(requires_words "$work/raw" 'opengl=yes vulkan=no opengl_missing=- vulkan_missing=-' no no)"
+: > "$work/rawnone"
+check "nothing missing, no probe: no marker" "" "$(requires_words "$work/rawnone" '' no no)"
+
 [ "$fail" -eq 0 ] && echo "all field tests passed"
 exit "$fail"

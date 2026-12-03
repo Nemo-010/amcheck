@@ -62,7 +62,9 @@ for app in $apps; do
     tr ' ' '\n' <<< "$raw" | grep -v '^$' > "$work/raw-$app" || true
     probe=$(line_for "$res/probes" "$app" || true)
     fuse=$(_field_value fuse2 "${rec:-}" || echo no)
-    req_words[$app]=$(requires_words "$work/raw-$app" "$probe" "$fuse")
+    ldd_missing=no
+    if [ -f "$res/static-missing" ] && grep -qx "$app" "$res/static-missing"; then ldd_missing=yes; fi
+    req_words[$app]=$(requires_words "$work/raw-$app" "$probe" "$fuse" "$ldd_missing")
   fi
   cp "$file" "$work/orig/$app"
   args=()

@@ -40,14 +40,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [ "$gui" = yes ]; then
-  docker run -d --rm --name "$xname" -v "$xdir":/tmp/.X11-unix "$xvfb_img" \
-    Xvfb :99 -screen 0 1280x800x24 +extension GLX +render -noreset >/dev/null || {
-      echo "requires-run: could not start Xvfb sidecar" >&2; exit 1; }
-  for _ in $(seq 1 30); do [ -S "$xdir/X99" ] && break; sleep 1; done
-  [ -S "$xdir/X99" ] || { echo "requires-run: Xvfb socket never appeared" >&2; exit 1; }
-fi
-
+# 1. static check (ldd), twice. It runs in the base container with the
+#    AppImage's own libraries on LD_LIBRARY_PATH, so the runner's libraries
+#    cannot satisfy it.
 for run in 1 2; do
   runwork="$work/run$run"
   mkdir -p "$runwork/extract"
@@ -58,28 +53,49 @@ for run in 1 2; do
       echo "requires-run: static check failed in run $run, see $runwork/static.err" >&2
       cat "$runwork/static.err" >&2
       exit 1; }
-  : > "$runwork/runtime.txt"
-  if [ "$gui" = yes ]; then
-    docker run --rm --network none \
-      -e DISPLAY=:99 -e LIBGL_ALWAYS_SOFTWARE=1 -e LIBGL_DRI3_DISABLE=1 \
-      -e APPIMAGE_EXTRACT_AND_RUN=1 \
-      -v "$tree":/app:ro -v "$xdir":/tmp/.X11-unix -v "$here":/scripts:ro \
-      "$base" bash /scripts/requires-runtime.sh /app "$app" "$secs" \
-      > "$runwork/runtime.txt" 2> "$runwork/runtime.err"
-    cp "$runwork/runtime.err" "$out/runtime-run$run-$app.log" 2>/dev/null || true
-    # Evidence for the run log: the first lines the app wrote to stderr.
-    echo "runtime run $run for $app, first stderr lines:" >&2
-    head -n 5 "$runwork/runtime.err" >&2 2>/dev/null || true
-  fi
-  cat "$runwork/static.txt" "$runwork/runtime.txt" | sort -u > "$runwork/union.txt"
   cp "$runwork/static.err" "$out/static-run$run-$app.log" 2>/dev/null || true
 done
+comm -12 <(sort -u "$work/run1/static.txt") <(sort -u "$work/run2/static.txt") | grep -v '^$' > "$work/static-missing"
 
-comm -12 "$work/run1/union.txt" "$work/run2/union.txt" | grep -v '^$' > "$out/requires-raw-$app" || true
+if [ -s "$work/static-missing" ]; then
+  # ldd found libraries the app needs and the bundle does not carry. The
+  # runtime check and the probe are skipped: their results would only add
+  # to this list.
+  cp "$work/static-missing" "$out/requires-raw-$app"
+  : > "$out/static-missing-$app"
+  echo "requires $app: ldd reports missing libraries, runtime check skipped"
+else
+  # 2. runtime check (GUI apps only), twice. The static check found nothing.
+  if [ "$gui" = yes ]; then
+    docker run -d --rm --name "$xname" -v "$xdir":/tmp/.X11-unix "$xvfb_img" \
+      Xvfb :99 -screen 0 1280x800x24 +extension GLX +render -noreset >/dev/null || {
+        echo "requires-run: could not start Xvfb sidecar" >&2; exit 1; }
+    for _ in $(seq 1 30); do [ -S "$xdir/X99" ] && break; sleep 1; done
+    [ -S "$xdir/X99" ] || { echo "requires-run: Xvfb socket never appeared" >&2; exit 1; }
+  fi
+  for run in 1 2; do
+    runwork="$work/run$run"
+    : > "$runwork/runtime.txt"
+    if [ "$gui" = yes ]; then
+      docker run --rm --network none \
+        -e DISPLAY=:99 -e LIBGL_ALWAYS_SOFTWARE=1 -e LIBGL_DRI3_DISABLE=1 \
+        -e APPIMAGE_EXTRACT_AND_RUN=1 \
+        -v "$tree":/app:ro -v "$xdir":/tmp/.X11-unix -v "$here":/scripts:ro \
+        "$base" bash /scripts/requires-runtime.sh /app "$app" "$secs" \
+        > "$runwork/runtime.txt" 2> "$runwork/runtime.err"
+      cp "$runwork/runtime.err" "$out/runtime-run$run-$app.log" 2>/dev/null || true
+      echo "runtime run $run for $app, first stderr lines:" >&2
+      head -n 5 "$runwork/runtime.err" >&2 2>/dev/null || true
+    fi
+    sort -u "$runwork/runtime.txt" > "$runwork/union.txt"
+  done
+  comm -12 "$work/run1/union.txt" "$work/run2/union.txt" | grep -v '^$' > "$out/requires-raw-$app" || true
+fi
+
 if [ -s "$out/requires-raw-$app" ]; then
   while IFS= read -r s; do bash "$here/soname-name.sh" "$s"; done < "$out/requires-raw-$app" \
     | sort -u | paste -sd' ' - > "$out/requires-$app"
 else
   : > "$out/requires-$app"
 fi
-echo "requires $app: raw=[$(paste -sd' ' "$out/requires-raw-$app" 2>/dev/null)] entries=[$(cat "$out/requires-$app")] run1=$(wc -l < "$work/run1/union.txt") run2=$(wc -l < "$work/run2/union.txt")"
+echo "requires $app: raw=[$(paste -sd' ' "$out/requires-raw-$app" 2>/dev/null)] entries=[$(cat "$out/requires-$app")] static_missing=$([ -e "$out/static-missing-$app" ] && echo yes || echo no)"
