@@ -5,11 +5,13 @@
 #     "<app> dload=N install=X|- ..." -> "N" or "N X" (SIZE value, bytes).
 #     Prints nothing when dload is 0 (no download was logged).
 #
-#   requires_words <raw-sonames-file> <probe-line>
+#   requires_words <raw-sonames-file> <probe-line> [fuse2]
 #     Prints the REQUIRES words, space separated, features first:
 #       OpenGL   when the probe says opengl=yes
 #       Vulkan   when the probe says vulkan=yes
+#       FUSE2    when fuse2=yes (fuse-check.sh: the AppImage needs libfuse.so.2)
 #       then one entry per remaining soname (soname-name.sh rule).
+#     A libfuse.so.* soname is dropped when FUSE2 is listed.
 #     A soname the probe already covers is dropped: libGL/libEGL/libGLX/
 #     libGLESv2 when opengl=yes, libvulkan.so.* when vulkan=yes.
 #     Prints nothing when the list is empty.
@@ -35,13 +37,14 @@ size_field() {
 }
 
 requires_words() {  # requires_words <raw-file> <probe-line>
-  local raw=$1 probe=$2 here
+  local raw=$1 probe=$2 fuse=${3:-no} here
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
   local gl vk words="" s entry
   gl=$(_field_value opengl "$probe" || echo unknown)
   vk=$(_field_value vulkan "$probe" || echo unknown)
   [ "$gl" = yes ] && words="OpenGL"
   [ "$vk" = yes ] && words="${words:+$words }Vulkan"
+  [ "$fuse" = yes ] && words="${words:+$words }FUSE2"
   # Host_Libraries: the probe stopped on a library outside its image. The
   # marker follows the first such library the probe reported (opengl run
   # first, then vulkan), as its entry, e.g. "asound2 Host_Libraries".
@@ -58,6 +61,7 @@ requires_words() {  # requires_words <raw-file> <probe-line>
     [ -n "$s" ] || continue
     if [ "$gl" = yes ] && printf '%s\n' "$s" | grep -qE '^libGL\.so\.|^libEGL\.so|^libGLX|^libGLESv2\.so'; then continue; fi
     if [ "$vk" = yes ] && printf '%s\n' "$s" | grep -qE '^libvulkan\.so\.'; then continue; fi
+    if [ "$fuse" = yes ] && printf '%s\n' "$s" | grep -qE '^libfuse\.so\.'; then continue; fi
     entry=$(bash "$here/soname-name.sh" "$s")
     words="${words:+$words }$entry"
   done < "$raw"

@@ -22,6 +22,14 @@ check "vulkan stopped the app: its missing name is used" \
 check "OpenGL confirmed: no marker" \
   "OpenGL nss3" \
   "$(requires_words "$work/raw" 'opengl=yes vulkan=no opengl_missing=- vulkan_missing=-')"
+check "FUSE2 after the probe features, before the sonames" \
+  "OpenGL FUSE2 nss3" \
+  "$(requires_words "$work/raw" 'opengl=yes vulkan=no opengl_missing=- vulkan_missing=-' yes)"
+check "FUSE2 with no probe features" "FUSE2 nss3" "$(requires_words "$work/raw" 'opengl=no vulkan=no opengl_missing=- vulkan_missing=-' yes)"
+printf 'libfuse.so.2\nlibnss3.so\n' > "$work/rawfuse"
+check "FUSE2 replaces a libfuse soname" "FUSE2 nss3" "$(requires_words "$work/rawfuse" 'opengl=no vulkan=no opengl_missing=- vulkan_missing=-' yes)"
+check "no FUSE2 keeps a libfuse soname" "fuse2 nss3" "$(requires_words "$work/rawfuse" 'opengl=no vulkan=no opengl_missing=- vulkan_missing=-' no)"
+check "FUSE2 with host libraries marker" "FUSE2 nss3 asound2 Host_Libraries" "$(requires_words "$work/raw" 'opengl=needs_libraries_from_host vulkan=needs_libraries_from_host opengl_missing=libasound.so.2 vulkan_missing=-' yes)"
 
 [ "$fail" -eq 0 ] && echo "all field tests passed"
 exit "$fail"

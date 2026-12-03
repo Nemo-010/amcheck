@@ -6,7 +6,7 @@
 #   app               the app name the sweep uses
 #   dlog              download log written by download-shim.sh
 #   out-file          where the record goes
-# Record: "<app> dload=<bytes> install=<bytes|-> appimage=<yes|no> ai_file=<name|-> ai_bytes=<bytes|->"
+# Record: "<app> dload=<bytes> install=<bytes|-> appimage=<yes|no> ai_file=<name|-> ai_bytes=<bytes|-> fuse2=<yes|no>"
 #   dload    largest file any logged download wrote, 0 when none was logged
 #   install  apparent size of the whole app directory, GNU du -sb
 #   install  is "-" for AppImages (install would equal dload)
@@ -15,6 +15,7 @@
 #            the AppImage: the file at the app name can be a launcher script
 #            while the AppImage sits beside it as <app>.real.
 #   ai_bytes byte size of ai_file
+#   fuse2    yes when the AppImage needs FUSE2 (fuse-check.sh, AM's rule); no otherwise
 set -euo pipefail
 
 if [ "$#" -ne 5 ]; then
@@ -32,8 +33,10 @@ if [ -s "$dlog" ]; then
 fi
 
 # AppImage: scan top-level regular files, in name order
+here_dir=$(cd "$(dirname "$0")" && pwd)
 ai_file=-
 ai_bytes=-
+fuse2=no
 appimage=no
 while IFS= read -r f; do
   elf=$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')
@@ -42,6 +45,7 @@ while IFS= read -r f; do
     ai_file=$(basename -- "$f")
     ai_bytes=$(stat -c %s -- "$f")
     appimage=yes
+    fuse2=$(bash "$here_dir/fuse-check.sh" "$f")
     break
   fi
 done < <(find "$appdir" -mindepth 1 -maxdepth 1 -type f | sort)
@@ -53,6 +57,6 @@ else
   install_field=$install
 fi
 
-printf '%s dload=%s install=%s appimage=%s ai_file=%s ai_bytes=%s\n' \
-  "$app" "$dload" "$install_field" "$appimage" "$ai_file" "$ai_bytes" > "$out"
+printf '%s dload=%s install=%s appimage=%s ai_file=%s ai_bytes=%s fuse2=%s\n' \
+  "$app" "$dload" "$install_field" "$appimage" "$ai_file" "$ai_bytes" "$fuse2" > "$out"
 cat "$out"

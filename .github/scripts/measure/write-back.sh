@@ -61,7 +61,8 @@ for app in $apps; do
   if [ -n "$raw" ] || grep -q "^$app " "$res/requires-raw" 2>/dev/null; then
     tr ' ' '\n' <<< "$raw" | grep -v '^$' > "$work/raw-$app" || true
     probe=$(line_for "$res/probes" "$app" || true)
-    req_words[$app]=$(requires_words "$work/raw-$app" "$probe")
+    fuse=$(_field_value fuse2 "${rec:-}" || echo no)
+    req_words[$app]=$(requires_words "$work/raw-$app" "$probe" "$fuse")
   fi
   cp "$file" "$work/orig/$app"
   args=()
