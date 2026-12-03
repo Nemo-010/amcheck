@@ -1,5 +1,7 @@
 # Software GL and software Vulkan for the probe. Built from the minimal base
-# plus Mesa. Used only by the probe, which tells whether an app launches and
+# plus Mesa, GLib and GTK 3. GLib and GTK are here so GTK launchers start far
+# enough to reach their GL and Vulkan code. The requirement check does not use
+# this image, so GLib and GTK are still reported as missing from the base. Used only by the probe, which tells whether an app launches and
 # loads OpenGL or Vulkan. The requirement check keeps using Dockerfile.base,
 # which has no GL, so missing-library reports are unchanged.
 #   OpenGL: llvmpipe/swrast through LIBGL_ALWAYS_SOFTWARE=1 under Xvfb GLX
@@ -10,4 +12,5 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       libgl1 libglx-mesa0 libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 \
       libvulkan1 mesa-vulkan-drivers \
+      libglib2.0-0t64 libgtk-3-0t64 \
  && rm -rf /var/lib/apt/lists/*
