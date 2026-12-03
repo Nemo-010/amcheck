@@ -43,7 +43,7 @@ for f in 007-nightfire-remastered zk fx-gl bad-dload; do cp "$site/apps/$f" "$wo
 echo "write-back exit $?"
 
 # 1. measured OpenGL-less app, host libraries: SIZE, then the real entries and the marker
-want_007="# SIZE: 130520867|# REQUIRES: $(cut -d' ' -f2- "$G/007/requires") glib-2.0 Host_Libraries"
+want_007="# SIZE: 130520867|# REQUIRES: FUSE2 $(cut -d' ' -f2- "$G/007/requires") glib-2.0 Host_Libraries"
 check "007: SIZE and REQUIRES from the real run" "$want_007" "$(fields "$site/apps/007-nightfire-remastered")"
 
 # 2. archive app, measured and nothing needed: SIZE with install, no REQUIRES line
