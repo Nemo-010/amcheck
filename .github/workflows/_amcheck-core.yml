@@ -516,7 +516,9 @@ jobs:
                 if [ -n "$(find /usr/local/share/applications/ -type f -name *AM.desktop 2>/dev/null)" ]; then
                    find /usr/local/share/applications/ -type f -name *AM.desktop | tee -a results/log-"$app"
                 elif echo "$script_content" | grep -q -- '^./"$APP" --appimage-extract.*./"$APP".desktop$'; then
-                   ls /usr/local/share/applications | grep "AM.desktop$" | tee -a results/log-"$app"
+                   # the directory may not exist: AM created no launcher. Under bash -e + pipefail an
+                   # uncaught ls failure ends the whole chunk step, so its status is ignored here.
+                   ls /usr/local/share/applications 2>/dev/null | grep "AM.desktop$" | tee -a results/log-"$app" || true
                 else
                    echo "No .desktop file available" | tee -a results/log-"$app"
                 fi
