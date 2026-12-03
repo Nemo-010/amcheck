@@ -717,7 +717,9 @@ jobs:
   app-fields:
     name: "app fields 🧾"
     needs: [measure-gate, update-results]
-    if: ${{ needs.measure-gate.outputs.measure == 'true' && needs.update-results.result == 'success' }}
+    # always(): a failed upstream job (run-actions, when one chunk fails) would
+    # otherwise skip this job, because GitHub skips a job below any failed job in its chain.
+    if: ${{ always() && needs.measure-gate.outputs.measure == 'true' && needs.update-results.result == 'success' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
