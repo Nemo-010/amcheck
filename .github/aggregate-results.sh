@@ -79,7 +79,8 @@ upsert_line() {  # upsert_line <file> <app> <line>
   if [ -f "$f" ]; then awk -v a="$a" '$1 != a' "$f" > "$f.tmp" && mv "$f.tmp" "$f"; fi
   printf '%s\n' "$line" >> "$f"
 }
-for ReqDir in results/job-*/req-*; do
+# Two layouts: the chunk outputs in place, and the same after the artifact merge.
+for ReqDir in results/req-* results/job-*/req-*; do
   [ -d "$ReqDir" ] || continue
   reqapp=${ReqDir##*/req-}
   if [ -f "$ReqDir/requires-$reqapp" ]; then

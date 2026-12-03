@@ -67,6 +67,9 @@ for run in 1 2; do
       "$base" bash /scripts/requires-runtime.sh /app "$app" "$secs" \
       > "$runwork/runtime.txt" 2> "$runwork/runtime.err"
     cp "$runwork/runtime.err" "$out/runtime-run$run-$app.log" 2>/dev/null || true
+    # Evidence for the run log: the first lines the app wrote to stderr.
+    echo "runtime run $run for $app, first stderr lines:" >&2
+    head -n 5 "$runwork/runtime.err" >&2 2>/dev/null || true
   fi
   cat "$runwork/static.txt" "$runwork/runtime.txt" | sort -u > "$runwork/union.txt"
   cp "$runwork/static.err" "$out/static-run$run-$app.log" 2>/dev/null || true
