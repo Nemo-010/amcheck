@@ -51,6 +51,6 @@ exes=$(find "$root" -type f -perm -u+x 2>/dev/null | sort)
   while IFS= read -r exe; do
     [ -n "$exe" ] || continue
     is_elf "$exe" || continue
-    LD_LIBRARY_PATH="$libdirs" ldd "$exe" 2>/dev/null | awk '/=> not found/ {print $1}'
+    (LD_LIBRARY_PATH="$libdirs" ldd "$exe" 2>/dev/null || true) | awk '/=> not found/ {print $1}'
   done <<< "$exes"
 } | sort -u
