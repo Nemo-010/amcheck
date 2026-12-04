@@ -35,8 +35,13 @@ mode=${REQ_APPIMAGE_MODE:-extract}
 case "$mode" in
   extract) appimage_flags="-e REQ_APPIMAGE_MODE=extract"; appimage_env="-e APPIMAGE_EXTRACT_AND_RUN=1" ;;
   mount) appimage_flags="-e REQ_APPIMAGE_MODE=mount --device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor=unconfined"; appimage_env="" ;;
-  *) echo "REQ_APPIMAGE_MODE must be extract or mount" >&2; exit 2 ;;
+  single) appimage_flags="-e REQ_APPIMAGE_MODE=single"; appimage_env="" ;;
+  *) echo "REQ_APPIMAGE_MODE must be extract, mount or single" >&2; exit 2 ;;
 esac
+# single: one extraction, one static pass, one launch (single-run.sh writes all outputs)
+if [ "$mode" = single ]; then
+  exec bash "$here/single-run.sh" "$root" "$dir" "$app" "$gui" "$out"
+fi
 
 work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/req.XXXXXX") || exit 1
 xdir="$work/x11"

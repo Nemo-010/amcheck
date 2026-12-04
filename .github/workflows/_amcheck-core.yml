@@ -180,6 +180,7 @@ jobs:
         run: |
           bash .github/scripts/measure/test-requires.sh
           bash .github/scripts/measure/test-probe.sh
+          bash .github/scripts/measure/test-single.sh
 
   generate-matrix:
     name: "matrix 🌀"

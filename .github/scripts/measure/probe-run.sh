@@ -28,6 +28,11 @@ gl_img=${PROBE_GL_IMAGE:-amcheck-req-gl:local}
 xvfb_img=${REQ_XVFB:-amcheck-req-xvfb:local}
 secs=${PROBE_SECS:-20}
 mkdir -p "$out" || exit 1
+# single mode: requires-run.sh already wrote the probe from its one launch
+if [ "${REQ_APPIMAGE_MODE:-extract}" = single ]; then
+  echo "probe-run: single mode, the probe for $app was written by requires-run.sh" >&2
+  exit 0
+fi
 # How AppImages run inside containers. extract (default): the AppImage is extracted
 # or run with APPIMAGE_EXTRACT_AND_RUN=1, no FUSE. mount: the container gets FUSE
 # (privileged: SYS_ADMIN, /dev/fuse, AppArmor unconfined) and the AppImage runs from
