@@ -182,6 +182,7 @@ jobs:
           bash .github/scripts/measure/test-probe.sh
           bash .github/scripts/measure/test-single.sh
           bash .github/scripts/measure/test-static-tree.sh
+          bash .github/scripts/measure/test-evidence.sh
 
   generate-matrix:
     name: "matrix 🌀"
@@ -632,6 +633,7 @@ jobs:
             results/probes
             results/static-missing
             results/run-apps
+            results/evidence
             results/excluded
 
       - name: "Show results"
