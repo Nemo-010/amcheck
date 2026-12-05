@@ -8,7 +8,8 @@
 #   not NEEDED. These are what dlopen or a renderer loader would open at run time.
 # BUNDLED: a library in the tree is listed only when its file name appears in NEEDED or
 #   DLOPEN. Bundled libraries that the main executable does not name are left out.
-# Needs readelf and strings (binutils).
+# Needs readelf and strings (binutils). The main executable is the file named after the app,
+# else the largest ELF executable in shared/bin (then bin).
 set -uo pipefail
 if [ "$#" -ne 2 ]; then
   echo "usage: evidence.sh <root> <app>" >&2
@@ -24,9 +25,17 @@ for c in "shared/bin/$app" "bin/$app" "$app"; do
   if [ -f "$root/$c" ] && is_elf "$root/$c"; then main="$root/$c"; break; fi
 done
 if [ -z "$main" ]; then
-  while IFS= read -r f; do
-    if is_elf "$f"; then main=$f; break; fi
-  done < <(find -L "$root/shared/bin" "$root/bin" -maxdepth 1 -type f -perm -u+x 2>/dev/null | sort)
+  # no file named after the app: the largest ELF executable in shared/bin, else bin
+  # (the app's binary is usually the largest; launchers such as gio-launch-desktop are small)
+  for d in "$root/shared/bin" "$root/bin"; do
+    best=""; bestsz=0
+    while IFS= read -r f; do
+      is_elf "$f" || continue
+      sz=$(stat -L -c %s "$f")
+      if [ "$sz" -gt "$bestsz" ]; then best=$f; bestsz=$sz; fi
+    done < <(find -L "$d" -maxdepth 1 -type f -perm -u+x 2>/dev/null | sort)
+    if [ -n "$best" ]; then main=$best; break; fi
+  done
 fi
 if [ -z "$main" ]; then
   echo "$app MAIN=- NEEDED=- DLOPEN=- BUNDLED=-"
