@@ -192,6 +192,7 @@ jobs:
           bash .github/scripts/measure/test-single.sh
           bash .github/scripts/measure/test-static-tree.sh
           bash .github/scripts/measure/test-evidence.sh
+          bash .github/scripts/measure/test-xvfb-per-launch.sh
 
   generate-matrix:
     name: "matrix 🌀"
@@ -361,7 +362,9 @@ jobs:
     name: "🔨"
     needs: [generate-matrix, static-checks, measure-gate]
     runs-on: ubuntu-26.04
-    timeout-minutes: 45
+    # 75 = the 40-minute start budget below + one app's worst case (install timeout 23 min,
+    # then the measurement and requirement checks). A 45-minute limit cut chunks off mid-run.
+    timeout-minutes: 75
     if: ${{ needs.generate-matrix.outputs.skip != 'true' }}
     strategy:
       fail-fast: false
@@ -421,7 +424,14 @@ jobs:
               "$GITHUB_WORKSPACE/amcheck/.github/scripts/measure/download-shim.sh"
             echo "measure: download shim installed over /usr/bin/wget and curl" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
+          # Time budget for the chunk: no new app starts after CHUNK_BUDGET_S seconds. An app
+          # skipped here gets no marker, so the aggregator leaves it unlisted and a later run tests it.
+          chunk_start=$(date +%s)
           for app in ${{ matrix.files }}; do
+            if [ $(( $(date +%s) - chunk_start )) -gt "${CHUNK_BUDGET_S:-2400}" ]; then
+              echo "chunk time budget reached: $app not started, will be retried" | tee -a "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
             start=$(date +%s)
             # Fixed log path: sudo drops environment variables before install scripts run.
             if [ "$MEASURE" = true ]; then : > /var/lib/am-measure/dlog; fi
