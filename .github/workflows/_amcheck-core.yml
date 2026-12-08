@@ -853,7 +853,7 @@ jobs:
         with:
           app-id: ${{ secrets.PLA_APP_ID }}
           private-key: ${{ secrets.PLA_APP_KEY }}
-          owner: Portable-Linux-Apps
+          owner: kazam0180
           repositories: Portable-Linux-Apps.github.io
 
       - name: "Download aggregated results"
