@@ -839,7 +839,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     env:
-      SITE_REPO: Portable-Linux-Apps/Portable-Linux-Apps.github.io
+      SITE_REPO: kazam0180/Portable-Linux-Apps.github.io
       PR_BRANCH: amcheck/size-requirements-${{ github.run_number }}-${{ github.run_attempt }}
     steps:
       - name: "Checkout AMCHECK"
@@ -898,19 +898,12 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           {
-            echo "greetings from Port Edwards"
-            echo
             echo "Size and requirements fields measured by AMCHECK run $GITHUB_RUN_NUMBER (attempt $GITHUB_RUN_ATTEMPT)."
             echo "Only the SIZE and REQUIRES lines of the apps measured in that run are changed."
             echo
             echo "Apps (from write-back.txt of the run):"
             grep ' written ' "$GITHUB_WORKSPACE/results/write-back.txt" | sed 's/^/- /'
             echo
-            echo "We aim to provide the software that shapes the world of tomorrow."
-            echo
-            echo "---"
-            echo "Requested by The Watermelon 🍉 via errand."
-            echo "Conversation: https://discord.com/channels/1313385177703256064/1577682853406310531"
           } > "$RUNNER_TEMP/pr-body.md"
           gh pr create --repo "$SITE_REPO" --base main --head "$PR_BRANCH" \
             --title "Size and requirements fields (AMCHECK run $GITHUB_RUN_NUMBER)" \
