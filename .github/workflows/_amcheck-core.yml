@@ -901,9 +901,6 @@ jobs:
             echo "Size and requirements fields measured by AMCHECK run $GITHUB_RUN_NUMBER (attempt $GITHUB_RUN_ATTEMPT)."
             echo "Only the SIZE and REQUIRES lines of the apps measured in that run are changed."
             echo
-            echo "Apps (from write-back.txt of the run):"
-            grep ' written ' "$GITHUB_WORKSPACE/results/write-back.txt" | sed 's/^/- /'
-            echo
           } > "$RUNNER_TEMP/pr-body.md"
           gh pr create --repo "$SITE_REPO" --base main --head "$PR_BRANCH" \
             --title "Size and requirements fields (AMCHECK run $GITHUB_RUN_NUMBER)" \
