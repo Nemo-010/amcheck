@@ -49,7 +49,9 @@ for f in 007-nightfire-remastered zk fx-gl bad-dload fx-skip; do cp "$site/apps/
 echo "write-back exit $?"
 
 # 1. measured OpenGL-less app, host libraries: SIZE, then the real entries and the marker
-want_007="# SIZE: 130520867|# REQUIRES: FUSE2 $(cut -d' ' -f2- "$G/007/requires") Host_Libraries"
+# missing libraries carry a leading "*" (fields.sh); FUSE2 and the marker do not
+star_libs=$(for w in $(cut -d' ' -f2- "$G/007/requires"); do printf '*%s ' "$w"; done)
+want_007="# SIZE: 130520867|# REQUIRES: FUSE2 ${star_libs}Host_Libraries"
 check "007: SIZE and REQUIRES from the real run" "$want_007" "$(fields "$site/apps/007-nightfire-remastered")"
 
 # 1b. KIND from the record is written before SIZE, with its spaces restored (007 is an AppImage here)
