@@ -89,7 +89,9 @@ for app in $apps; do
     fuse=$(_field_value fuse2 "${rec:-}" || echo no)
     ldd_missing=no
     if [ -f "$res/static-missing" ] && grep -Fqx "$app" "$res/static-missing"; then ldd_missing=yes; fi
-    req_words[$app]=$(requires_words "$work/raw-$app" "$probe" "$fuse" "$ldd_missing")
+    # words already on the site line: a versioned OpenGL_*/Vulkan_* there is kept (fields.sh)
+    existing=$(sed -n 's/^# REQUIRES: //p' "$file" | head -n 1)
+    req_words[$app]=$(requires_words "$work/raw-$app" "$probe" "$fuse" "$ldd_missing" "$existing")
   fi
   # KIND is written like SIZE: from the measurement, no run of the app needed. "unknown" is never
   # written. The record stores spaces as underscores (measure-app.sh). The convert check below
