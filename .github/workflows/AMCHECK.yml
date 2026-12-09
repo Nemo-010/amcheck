@@ -41,8 +41,6 @@ on:
         default: true
         type: boolean
 
-  # No schedule: the sweep is started by hand (workflow_dispatch). See the header.
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
