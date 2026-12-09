@@ -173,6 +173,7 @@ jobs:
           bash .github/scripts/measure/test-requirements-timed.sh
           bash .github/scripts/measure/test-open-pr-wiring.sh
           bash .github/scripts/measure/test-install-budget.sh
+          bash .github/scripts/measure/test-kind.sh
 
       - name: "Decide 📏"
         id: decide
