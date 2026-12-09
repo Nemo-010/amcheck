@@ -101,5 +101,23 @@ check "a plain OpenGL on the site line is not a versioned word: probe adds OpenG
   "$(requires_words "$work/raw" 'opengl=yes vulkan=no opengl_missing=- vulkan_missing=-' no no 'OpenGL')"
 check "no existing line: unchanged behaviour" "OpenGL *nss3" \
   "$(requires_words "$work/raw" 'opengl=yes vulkan=no opengl_missing=- vulkan_missing=-' no no '')"
+# user-authored words on the site line are preserved; a feature, the marker, a starred word and
+# the plain name of a library measured now are not copies of user words
+check "user-authored word is preserved beside the measured libraries" \
+  "OpenGL Custom_Thing *nss3" \
+  "$(requires_words "$work/raw" 'opengl=yes vulkan=no opengl_missing=- vulkan_missing=-' no no 'OpenGL nss3 Custom_Thing')"
+check "an older unstarred copy of a measured library is not kept as a user word" \
+  "*nss3" \
+  "$(requires_words "$work/raw" 'opengl=no vulkan=no opengl_missing=- vulkan_missing=-' no no 'nss3')"
+check "an old Host_Libraries marker on the site line is not duplicated" \
+  "*nss3 Host_Libraries" \
+  "$(requires_words "$work/raw" 'opengl=no vulkan=no opengl_missing=- vulkan_missing=-' no yes 'Host_Libraries')"
+check "a starred word already on the site line is not kept as a user word" \
+  "OpenGL *nss3" \
+  "$(requires_words "$work/raw" 'opengl=yes vulkan=no opengl_missing=- vulkan_missing=-' no no '*nss3')"
+check "all unstarred user words are kept in order" \
+  "Alpha Beta Gamma *nss3" \
+  "$(requires_words "$work/raw" 'opengl=no vulkan=no opengl_missing=- vulkan_missing=-' no no 'Alpha Beta Gamma')"
+
 [ "$fail" -eq 0 ] && echo "all field tests passed"
 exit "$fail"

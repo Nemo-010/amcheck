@@ -19,7 +19,9 @@
 #     A library detected as missing carries a leading "*" (e.g. *asound2), so it can be told apart
 #     from a requirement written by hand. The Host_Libraries marker and the features are not starred.
 #     existing-words: the words already on the site's REQUIRES line. A versioned OpenGL_* or Vulkan_*
-#     word there is kept as it is, and the plain OpenGL or Vulkan is not added beside it.
+#     word stands for the feature. Any other unstarred word is user-authored and is preserved,
+#     unless it is a feature, the marker, a starred word, or a library measured now (earlier runs
+#     wrote those without the star).
 #     Prints nothing when the list is empty.
 
 _field_value() {  # _field_value <key> <record>
@@ -42,56 +44,72 @@ size_field() {
   fi
 }
 
-requires_words() {  # requires_words <raw-file> <probe-line>
+requires_words() {  # requires_words <raw-sonames-file> <probe-line> [fuse2] [ldd-missing] [existing-words]
   local raw=$1 probe=$2 fuse=${3:-no} ldd_missing=${4:-no} here
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-  local existing=${5:-} gl vk words="" s entry w
-  local kept_gl="" kept_vk=""
-  for w in $existing; do
-    case "$w" in OpenGL_*) kept_gl="${kept_gl:+$kept_gl }$w" ;; Vulkan_*) kept_vk="${kept_vk:+$kept_vk }$w" ;; esac
-  done
-  gl=$(_field_value opengl "$probe" || echo unknown)
-  vk=$(_field_value vulkan "$probe" || echo unknown)
-  # a versioned word already written by hand stands for the feature: keep it, add no plain one
-  if [ -n "$kept_gl" ]; then words=$kept_gl; elif [ "$gl" = yes ]; then words="OpenGL"; fi
-  if [ -n "$kept_vk" ]; then words="${words:+$words }$kept_vk"; elif [ "$vk" = yes ]; then words="${words:+$words }Vulkan"; fi
-  [ "$fuse" = yes ] && words="${words:+$words }FUSE2"
-  # Host_Libraries: the app needs libraries from the host. That is an ldd miss
-  # (ldd-missing=yes), or the probe stopping on a library outside its image.
-  # A library the runtime check found missing is not a host need: the probe
-  # image supplies GL and Vulkan. With a probe stop the marker follows the
-  # first library the probe reported (opengl run first, then vulkan), as its
-  # entry, e.g. "asound2 Host_Libraries".
+  local existing=${5:-} gl vk words="" measured="" s entry w host_needed=${4:-no}
+  local kept_gl="" kept_vk="" kept_user=""
+
+  # Host_Libraries: ldd found a library the bundle does not carry, or the probe stopped on one
+  # outside its image. The probe's first missing library becomes a starred entry beside the marker.
   local glm vkm first=""
   glm=$(_field_value opengl_missing "$probe" || echo -)
   vkm=$(_field_value vulkan_missing "$probe" || echo -)
+  gl=$(_field_value opengl "$probe" || echo unknown)
+  vk=$(_field_value vulkan "$probe" || echo unknown)
   if [ "$gl" = needs_libraries_from_host ] || [ "$vk" = needs_libraries_from_host ]; then
     if [ "$gl" = needs_libraries_from_host ] && [ "$glm" != - ]; then first=$glm
     elif [ "$vk" = needs_libraries_from_host ] && [ "$vkm" != - ]; then first=$vkm
     fi
   fi
-  # the ldd check found missing libraries: the app needs the host
-  local host_needed=$ldd_missing
+
+  # 1. libraries detected as missing, each with a leading "*". They come from requires-raw and
+  #    from the probe's first missing library. Collect the plain names too, so older unstarred
+  #    copies of the same names on the site line are not mistaken for user-authored words.
   [ -f "$raw" ] || raw=/dev/null
   while IFS= read -r s; do
     [ -n "$s" ] || continue
     if [ "$gl" = yes ] && printf '%s\n' "$s" | grep -qE '^libGL\.so\.|^libEGL\.so|^libGLX|^libGLESv2\.so'; then continue; fi
     if [ "$vk" = yes ] && printf '%s\n' "$s" | grep -qE '^libvulkan\.so\.'; then continue; fi
     if [ "$fuse" = yes ] && printf '%s\n' "$s" | grep -qE '^libfuse\.so\.'; then continue; fi
-    entry="*$(bash "$here/soname-name.sh" "$s")"
-    words="${words:+$words }$entry"
+    entry=$(bash "$here/soname-name.sh" "$s")
+    words="${words:+$words }*$entry"
+    measured="${measured:+$measured }$entry"
   done < "$raw"
   if [ -n "$first" ]; then
-    entry="*$(bash "$here/soname-name.sh" "$first")"
-    # the entry is already listed when the sonames named it: list the marker only
+    entry=$(bash "$here/soname-name.sh" "$first")
     case " $words " in
-      *" $entry "*) words="${words:+$words }Host_Libraries" ;;
-      *) words="${words:+$words }$entry Host_Libraries" ;;
+      *" *$entry "*) ;;
+      *) words="${words:+$words }*$entry" ;;
     esac
-  elif [ "$gl" = needs_libraries_from_host ] || [ "$vk" = needs_libraries_from_host ] || [ "$host_needed" = yes ]; then
-    words="${words:+$words }Host_Libraries"
+    measured="${measured:+$measured }$entry"
   fi
-  printf '%s\n' "$words"
+
+  # 2. words already on the site line. A versioned OpenGL_*/Vulkan_* word stands for the feature.
+  #    Any other unstarred word is user-authored, unless it is a feature, the marker, a starred
+  #    word, or the plain name of a library measured now.
+  for w in $existing; do
+    case "$w" in
+      OpenGL_*) kept_gl="${kept_gl:+$kept_gl }$w" ;;
+      Vulkan_*) kept_vk="${kept_vk:+$kept_vk }$w" ;;
+      OpenGL|Vulkan|FUSE2|Host_Libraries|\**) continue ;;
+      *) case " $measured " in *" $w "*) continue ;; esac
+         case " $kept_user " in *" $w "*) continue ;; esac
+         kept_user="${kept_user:+$kept_user }$w" ;;
+    esac
+  done
+
+  # 3. features, then preserved user words, then measured libraries, then the marker.
+  local features=""
+  if [ -n "$kept_gl" ]; then features=$kept_gl; elif [ "$gl" = yes ]; then features="OpenGL"; fi
+  [ -n "$kept_vk" ] && features="${features:+$features }$kept_vk" || { [ "$vk" = yes ] && features="${features:+$features }Vulkan"; }
+  [ "$fuse" = yes ] && features="${features:+$features }FUSE2"
+  local line="${features:+$features }${kept_user:+$kept_user }${words:+$words }"
+  line=$(printf '%s' "$line" | sed 's/ *$//' | sed 's/^ *//')
+  if [ "$gl" = needs_libraries_from_host ] || [ "$vk" = needs_libraries_from_host ] || [ "$host_needed" = yes ]; then
+    line="${line:+$line }Host_Libraries"
+  fi
+  printf '%s\n' "$line"
 }
 
 # Static evidence rule: an API verdict of no or unknown becomes yes when the static
