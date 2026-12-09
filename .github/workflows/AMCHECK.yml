@@ -3,7 +3,8 @@ name: "AMCHECK"
 on:
   repository_dispatch:
     types: [check]
-
+  schedule:
+    - cron: '0 */6 * * *' 
   # Dispatch only: there is no schedule. what_test set to app names tests only those
   # apps; an empty what_test takes the first how_many apps of the pool (default 500).
   # There is no push trigger in this repo because install scripts live in the AM repo.
