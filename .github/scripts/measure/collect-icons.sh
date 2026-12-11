@@ -86,6 +86,15 @@ for dir in "$icons_root"/*/; do
     skipped=$((skipped + 1))
     continue
   fi
+  # Guard: the site rule is 128x128 or smaller. Check the written file, not the command.
+  dims=$($IDENTIFY -format '%w %h' "${tmp}[0]" 2>/dev/null)
+  read -r w h <<< "$dims"
+  if [ -z "${w:-}" ] || [ "${w:-0}" -gt 128 ] || [ "${h:-0}" -gt 128 ]; then
+    echo "$app skipped: conversion produced ${dims:-no readable PNG}, not 128x128 or smaller" >> "$manifest"
+    rm -f "$tmp"
+    skipped=$((skipped + 1))
+    continue
+  fi
   mv "$tmp" "$out/icons/$name.png" || { echo "$app skipped: cannot write icons/$name.png" >> "$manifest"; skipped=$((skipped + 1)); continue; }
   echo "$app added: icons/$name.png from $(basename "$best")" >> "$manifest"
   added=$((added + 1))

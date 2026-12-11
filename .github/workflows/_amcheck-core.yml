@@ -159,10 +159,11 @@ jobs:
 
       - name: "Test gate 🧪"
         run: |
-          # icon conversion (collect-icons.sh) needs ImageMagick; the runner image has none
+          # icon conversion (collect-icons.sh) needs ImageMagick; the runner image has none.
+          # librsvg2-bin: magick cannot read SVG icons (13 apps install one) without rsvg-convert.
           if ! command -v magick >/dev/null && ! command -v convert >/dev/null; then
             sudo apt-get update
-            sudo apt-get install -y --no-install-recommends imagemagick
+            sudo apt-get install -y --no-install-recommends imagemagick librsvg2-bin
           fi
           bash .github/scripts/test-measure-gate.sh
           bash .github/scripts/measure/test-measure.sh
@@ -641,7 +642,11 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: results-chunk-${{ matrix.chunk }}
-          path: programs/x86_64/results/job-${{ matrix.chunk }}
+          # icons/ is uploaded on its own below; carrying it here too would duplicate it
+          # into every results download (aggregation discards it anyway).
+          path: |
+            programs/x86_64/results/job-${{ matrix.chunk }}
+            !programs/x86_64/results/job-${{ matrix.chunk }}/icons
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
@@ -903,8 +908,9 @@ jobs:
       - name: "Install ImageMagick 🖼️"
         run: |
           if ! command -v magick >/dev/null && ! command -v convert >/dev/null; then
+            # librsvg2-bin: magick cannot read SVG icons (13 apps install one) without rsvg-convert
             sudo apt-get update
-            sudo apt-get install -y --no-install-recommends imagemagick
+            sudo apt-get install -y --no-install-recommends imagemagick librsvg2-bin
           fi
 
       - name: "Collect icons 🖼️"
