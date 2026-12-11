@@ -41,8 +41,18 @@ manifest="$out/icons.txt"
 : > "$manifest"
 added=0 kept=0 skipped=0
 
+# What to hand to ImageMagick for a file. Extensionless icons are common (AM
+# stores .DirIcon as icons/<app>), and an SVG that starts with an XML comment
+# or prolog is not detected from its content: name the format explicitly then.
+input_spec() {  # input_spec <file>
+  local f=$1
+  if $IDENTIFY "${f}[0]" >/dev/null 2>&1; then printf '%s\n' "$f"; return; fi
+  if head -c 4096 "$f" 2>/dev/null | grep -q '<svg'; then printf 'svg:%s\n' "$f"; return; fi
+  printf '%s\n' "$f"
+}
+
 # pixel area of an image, 0 when it cannot be read
-area() {  # area <file>
+area() {  # area <input-spec>
   local dims w h
   dims=$($IDENTIFY -format '%w %h' "${1}[0]" 2>/dev/null) || { echo 0; return; }
   read -r w h <<< "$dims"
@@ -65,7 +75,7 @@ for dir in "$icons_root"/*/; do
   for f in "$dir"/*; do
     [ -e "$f" ] || continue
     [ -f "$f" ] || continue
-    a=$(area "$f")
+    a=$(area "$(input_spec "$f")")
     [ "$a" -gt 0 ] || continue
     if [ "$(basename "$f")" = "$app" ]; then
       best=$f; best_area=$a
@@ -80,7 +90,7 @@ for dir in "$icons_root"/*/; do
   fi
   tmp="$out/icons/.$name.png.tmp"
   # -resize 128x128> shrinks only, keeping aspect: the site wants 128x128 or smaller.
-  if ! "$MAGICK" "${best}[0]" -resize '128x128>' -strip "PNG32:$tmp" 2>>"$out/icons.log"; then
+  if ! "$MAGICK" "$(input_spec "$best")[0]" -resize '128x128>' -strip "PNG32:$tmp" 2>>"$out/icons.log"; then
     echo "$app skipped: conversion failed ($(basename "$best"))" >> "$manifest"
     rm -f "$tmp"
     skipped=$((skipped + 1))
