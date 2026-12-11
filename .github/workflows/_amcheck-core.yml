@@ -159,11 +159,14 @@ jobs:
 
       - name: "Test gate 🧪"
         run: |
-          # icon conversion (collect-icons.sh) needs ImageMagick; the runner image has none.
-          # librsvg2-bin: magick cannot read SVG icons (13 apps install one) without rsvg-convert.
-          if ! command -v magick >/dev/null && ! command -v convert >/dev/null; then
+          # icon conversion (collect-icons.sh) needs ImageMagick, and the SVG delegate
+          # (rsvg-convert, 13 apps install an SVG icon) is a separate package: check both.
+          missing=""
+          command -v magick >/dev/null || command -v convert >/dev/null || missing="imagemagick"
+          command -v rsvg-convert >/dev/null || missing="$missing librsvg2-bin"
+          if [ -n "$missing" ]; then
             sudo apt-get update
-            sudo apt-get install -y --no-install-recommends imagemagick librsvg2-bin
+            sudo apt-get install -y --no-install-recommends $missing
           fi
           bash .github/scripts/test-measure-gate.sh
           bash .github/scripts/measure/test-measure.sh
@@ -907,10 +910,13 @@ jobs:
 
       - name: "Install ImageMagick 🖼️"
         run: |
-          if ! command -v magick >/dev/null && ! command -v convert >/dev/null; then
-            # librsvg2-bin: magick cannot read SVG icons (13 apps install one) without rsvg-convert
+          # ImageMagick and its SVG delegate are separate packages: check each.
+          missing=""
+          command -v magick >/dev/null || command -v convert >/dev/null || missing="imagemagick"
+          command -v rsvg-convert >/dev/null || missing="$missing librsvg2-bin"
+          if [ -n "$missing" ]; then
             sudo apt-get update
-            sudo apt-get install -y --no-install-recommends imagemagick librsvg2-bin
+            sudo apt-get install -y --no-install-recommends $missing
           fi
 
       - name: "Collect icons 🖼️"
