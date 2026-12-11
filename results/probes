@@ -19,3 +19,4 @@ adobe-flash-player opengl=yes vulkan=no opengl_missing=- vulkan_missing=-
 adventuremods opengl=yes vulkan=no opengl_missing=- vulkan_missing=-
 aerofoil opengl=yes vulkan=no opengl_missing=- vulkan_missing=-
 aevum opengl=no vulkan=no opengl_missing=- vulkan_missing=-
+craft-port opengl=yes vulkan=no opengl_missing=- vulkan_missing=-

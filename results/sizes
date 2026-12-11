@@ -98,3 +98,4 @@ affine-beta dload=205441528 install=- appimage=yes ai_file=affine-beta ai_bytes=
 affine-canary dload=205457912 install=- appimage=yes ai_file=affine-canary ai_bytes=205457912 fuse2=no kind=AppImage
 affinity dload=1634613752 install=- appimage=yes ai_file=affinity ai_bytes=1634613752 fuse2=no kind=AppImage
 afsplug dload=113951881 install=- appimage=yes ai_file=afsplug.real ai_bytes=113951881 fuse2=yes kind=AppImage
+craft-port dload=41954422 install=- appimage=yes ai_file=craft-port ai_bytes=41954422 fuse2=no kind=AppImage
