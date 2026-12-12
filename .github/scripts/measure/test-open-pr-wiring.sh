@@ -50,12 +50,18 @@ sed -i 's/inputs\.upload_icons || inputs\.open_pr == .true./inputs.upload_icons/
 if grep -Eq 'inputs\.upload_icons \|\| inputs\.open_pr' "$work/core.yml"; then echo "FAIL planted: upload condition change not caught"; fail=1
 else echo "ok   planted (icons upload narrowed): caught"; fi
 
-# The requirement images come from the registry now: the core pulls them and the
-# callers pass the digest pin through. A caller that drops it silently runs latest.
-check "core pulls the requirement images" "yes" \
-  "$(grep -Eq 'docker pull -q "[$]REQ_IMAGES' "$core" && echo yes || echo no)"
+# The requirement images come from the registry now: both jobs that need them run
+# pull-requirement-images.sh, whose own test covers what it pulls and retags
+# (test-pull-requirement-images.sh). Here: the wiring only. Count invocations, not
+# mentions: the script name also appears in comments.
+calls() { grep -Ex ' *bash [^ ]*/pull-requirement-images\.sh' "$1" | grep -c .; }
+check "both measure jobs pull the requirement images" "2" "$(calls "$core")"
 check "core no longer builds the requirement images" "no" \
   "$(grep -Eq 'docker build .*amcheck-req' "$core" && echo yes || echo no)"
+# planted: one of the two pull calls removed must be caught
+cp "$core" "$work/core.yml"
+sed -i '/^ *bash amcheck\/.github\/scripts\/measure\/pull-requirement-images\.sh$/d' "$work/core.yml"
+if [ "$(calls "$work/core.yml")" -lt 2 ]; then echo "ok   planted (one pull call removed): caught"; else echo "FAIL planted: pull call removal not caught"; fail=1; fi
 pinning() {  # pinning <dir> -> number of callers passing req_images_tag
   local d=$1 f n=0
   for f in "$d"/*.yml; do
